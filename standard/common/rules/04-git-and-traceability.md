@@ -1,0 +1,56 @@
+# 04 Git 流程与变更追溯
+
+**级别：强制**
+
+## 1. 基本要求
+
+所有代码变更必须关联 REQ ID。
+
+如果项目现有 Git Hook 要求 **User Story ID**，则沿用现有 User Story ID，不额外创建重复标识。项目可在 `ai-standard.config.json` 中配置 `userStoryIdPattern` 与 `commitPattern` 适配既有 Hook 与提交规范。
+
+- 分支命名遵循项目 Git 规范。
+- Commit 信息符合项目提交规范。
+- Commit 保留 REQ ID 或对应 User Story ID。
+- MR 描述关联需求来源和 OpenSpec Change（L2）。
+- MR 包含主要修改内容、验证结果和风险说明。
+- 代码提交与 OpenSpec Archive 分开管理。
+
+## 2. 追溯链路
+
+```text
+REQ ID → Confluence → Grill-me 决策 → OpenSpec Change → Commit → MR → CI → Archive
+```
+
+`doc-sync` 的需求追溯一致性检查覆盖该链路，主要检查需求关联、文档版本、决策依据、代码变更和归档记录是否完整。
+
+## 3. 本地门禁
+
+`@team/ai-dev-standard` 提供 `git-workflow-guard` Skill 与可选 `commit-msg` Hook：
+
+```bash
+npx ai-dev-standard hooks                     # 安装 commit-msg Hook
+npx ai-dev-standard check-commit .git/COMMIT_EDITMSG
+```
+
+校验逻辑：
+
+1. 提交信息中出现符合 `reqIdPattern`（默认 `REQ-[0-9]{8}-[0-9]{3}`）的 REQ ID，或项目配置的 `userStoryIdPattern`，即通过。
+2. 配置了 `commitPattern` 时，首行必须匹配项目提交规范。
+3. Merge commit 跳过校验。
+4. 失败返回非零退出码并提示示例：`git commit -m "feat: 优化登录校验 REQ-20261215-001"`。
+
+使用 husky / lefthook 等 Hook 管理器的项目，应在对应 Hook 中配置 `ai-dev-standard check-commit "$1"`，不要与本包 Hook 重复安装。
+
+## 4. 提交节奏
+
+每轮有明确交付意义的 AI 修改经过必要验证后，应形成可追溯的 Git 提交，便于回滚。代码修改应控制范围，避免无关重构。
+
+## 5. 归档边界
+
+- Git Commit / MR：代码变更记录。
+- OpenSpec Archive：归档本次变更的规格和实施记录。
+- 二者独立，**Archive 不代替 Git Commit、MR 或 Confluence 文档合并**。
+
+## 6. 跨仓协作
+
+涉及两个及以上独立 Git 仓库时，按 `06-cross-repository-collaboration.md` 执行：各仓分别建分支、分别 Commit、分别开 MR、分别 CI 与归档，用同一 REQ ID 串联；不得把跨仓变更合并成一条 Commit。单仓库项目（含 monorepo）不适用该规则。

@@ -1,0 +1,509 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { spawnSync } = require('child_process');
+
+const ROOT = path.resolve(__dirname, '..');
+const CLI = path.join(ROOT, 'bin', 'ai-dev-standard.js');
+
+// 端到端用例只验证声明与配置，不真正拉 npm 依赖（真实安装由发布后验证流程覆盖）
+process.env.AI_STANDARD_NO_INSTALL = '1';
+
+function cli(args, cwd, opts) {
+  return spawnSync(process.execPath, [CLI].concat(args), {
+    cwd: cwd || ROOT, encoding: 'utf8', ...(opts || {})
+  });
+}
+
+function project() {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-standard-test-'));
+  fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({ name: 'demo-app', version: '1.0.0', private: true }, null, 2) + '\n');
+  fs.writeFileSync(path.join(dir, 'AGENTS.md'), '# 项目自定义规则\n\n使用 pnpm。\n');
+  spawnSync('git', ['init', '-q'], { cwd: dir });
+  return dir;
+}
+
+function rmrf(dir) { fs.rmSync(dir, { recursive: true, force: true }); }
+
+test('version 与 help 可用', () => {
+  const v = cli(['version']);
+  assert.equal(v.status, 0);
+  assert.equal(v.stdout.trim(), require('../package.json').version);
+  const h = cli(['help']);
+  assert.equal(h.status, 0);
+  assert.match(h.stdout, /npx ai-dev-standard init/);
+});
+
+test('init 安装完整基线并保留项目原有 AGENTS.md 内容', () => {
+  const dir = project();
+  try {
+    const r = cli(['init', '--project', dir]);
+    assert.equal(r.status, 0, r.stderr);
+    for (const f of [
+      '.ai-standard/INSTALLED.json', '.ai-standard/INDEX.md', '.ai-standard/README.md',
+      '.ai-standard/agents-rules.md', '.ai-standard/local/README.md', '.ai-standard/openspec/config.yaml',
+      '.ai-standard/openspec/scripts/check-schema.sh',
+      '.ai-standard/common/rules/06-cross-repository-collaboration.md',
+      '.ai-standard/skills/requirement-fetch/SKILL.md',
+      '.ai-standard/skills/grill-me/SKILL.md',
+      '.ai-standard/skills/grill-me/UPSTREAM-LICENSE.md',
+      '.ai-standard/skills/team-change-classify/SKILL.md',
+      '.ai-standard/skills/doc-sync/SKILL.md',
+      '.ai-standard/skills/git-workflow-guard/SKILL.md',
+      'AGENTS.md', 'ai-standard.config.json', 'openspec/config.yaml',
+      'openspec/schemas/team-spec-driven/schema.yaml',
+      'openspec/schemas/team-spec-driven/templates/proposal.md',
+      'openspec/schemas/team-spec-driven/templates/spec.md',
+      'openspec/schemas/team-spec-driven/templates/design.md',
+      'openspec/schemas/team-spec-driven/templates/tasks.md',
+      'opencode.jsonc',
+      '.opencode/agents/main.md', '.opencode/agents/coder.md', '.opencode/agents/review.md'
+    ]) assert.ok(fs.existsSync(path.join(dir, f)), '缺少 ' + f);
+
+    const agents = fs.readFileSync(path.join(dir, 'AGENTS.md'), 'utf8');
+    assert.ok(agents.includes('<!-- ai-dev-standard:begin -->'));
+    assert.ok(agents.includes('<!-- ai-dev-standard:end -->'));
+    assert.ok(agents.includes('使用 pnpm。'), '项目原有内容必须保留');
+    assert.match(agents, /AI 行为约束 · 摘要/);
+    assert.match(agents, /\.ai-standard\/agents-rules\.md/, '摘要必须指向自动加载的完整规范');
+    assert.doesNotMatch(agents, /^## 3\. 统一研发流程$/m, '完整流程正文不得进入项目根 AGENTS.md');
+
+    const rules = fs.readFileSync(path.join(dir, '.ai-standard', 'agents-rules.md'), 'utf8');
+    assert.match(rules, /^## 3\. 统一研发流程$/m);
+    assert.match(rules, /^## 5\. 交付门禁（缺一不可）$/m);
+    assert.match(rules, /代码实现与 Code Review 必须分离/);
+
+    const cfg = JSON.parse(fs.readFileSync(path.join(dir, 'ai-standard.config.json'), 'utf8'));
+    assert.equal(cfg.version, require('../package.json').version);
+    assert.equal(cfg.openspec.schema, 'team-spec-driven');
+    assert.match(fs.readFileSync(path.join(dir, 'openspec', 'config.yaml'), 'utf8'), /^schema:\s*team-spec-driven\s*$/m);
+
+    const pkg = JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf8'));
+    assert.ok(pkg.scripts['standard:check']);
+
+    const grill = fs.readFileSync(path.join(dir, '.ai-standard', 'skills', 'grill-me', 'SKILL.md'), 'utf8');
+    assert.match(grill, /design tree/i);
+    assert.match(grill, /frontier/i);
+    assert.match(grill, /一次聚焦一个关键问题/);
+    assert.match(grill, /MIT License/);
+    const license = fs.readFileSync(path.join(dir, '.ai-standard', 'skills', 'grill-me', 'UPSTREAM-LICENSE.md'), 'utf8');
+    assert.match(license, /Copyright \(c\) 2026 Matt Pocock/);
+
+    const crossRepo = fs.readFileSync(path.join(dir, '.ai-standard', 'common', 'rules', '06-cross-repository-collaboration.md'), 'utf8');
+    assert.match(crossRepo, /同一父目录下/);
+    assert.match(crossRepo, /单仓库项目（含 monorepo）不适用本规则/);
+    assert.match(crossRepo, /分别进入各仓库根目录/);
+
+    const mainAgent = fs.readFileSync(path.join(dir, '.opencode', 'agents', 'main.md'), 'utf8');
+    assert.match(mainAgent, /mode: primary/);
+    assert.match(mainAgent, /effect: allow/);
+    const coderAgent = fs.readFileSync(path.join(dir, '.opencode', 'agents', 'coder.md'), 'utf8');
+    assert.match(coderAgent, /mode: subagent/);
+    assert.match(coderAgent, /action: subagent[\s\S]*effect: deny/);
+    const reviewAgent = fs.readFileSync(path.join(dir, '.opencode', 'agents', 'review.md'), 'utf8');
+    assert.match(reviewAgent, /mode: subagent/);
+    assert.match(reviewAgent, /action: edit[\s\S]*effect: deny/);
+    const ocText = fs.readFileSync(path.join(dir, 'opencode.jsonc'), 'utf8');
+    assert.match(ocText, /"default_agent": "main"/);
+    assert.match(ocText, /"skills"\s*:\s*\[\s*"\.\/\.ai-standard\/skills"\s*\]/);
+    assert.match(ocText, /"instructions"\s*:\s*\[\s*"\.\/\.ai-standard\/agents-rules\.md"\s*\]/);
+    assert.match(ocText, /"atlassian"\s*:\s*\{[\s\S]*?"url": "https:\/\/mcp\.atlassian\.com\/v2\/mcp"/);
+    const bizPkg = JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf8'));
+    assert.equal(bizPkg.devDependencies['@fission-ai/openspec'], '2.4.1');
+
+    const state = JSON.parse(fs.readFileSync(path.join(dir, '.ai-standard', 'INSTALLED.json'), 'utf8'));
+    assert.equal(Object.keys(state.files).length, 29);
+    assert.equal(Object.keys(state.externalFiles).length, 8); // 3 个 Agent + 5 个定制 Schema 文件
+  } finally { rmrf(dir); }
+});
+
+test('check / status 通过，基线漂移被检出且 sync --force 可恢复', () => {
+  const dir = project();
+  try {
+    assert.equal(cli(['init', '--project', dir]).status, 0);
+    assert.equal(cli(['check', '--project', dir]).status, 0);
+    assert.match(cli(['status', '--project', dir]).stdout, /可升级\s+否/);
+
+    const baseline = path.join(dir, '.ai-standard', 'common', 'rules', '00-core-principles.md');
+    fs.appendFileSync(baseline, '\n// 项目私自修改\n');
+    assert.equal(cli(['check', '--project', dir]).status, 1);
+    assert.equal(cli(['sync', '--project', dir]).status, 1);
+    assert.equal(cli(['sync', '--project', dir, '--force']).status, 0);
+    assert.equal(cli(['check', '--project', dir]).status, 0);
+    assert.doesNotMatch(fs.readFileSync(baseline, 'utf8'), /项目私自修改/);
+  } finally { rmrf(dir); }
+});
+
+test('check-commit 校验 REQ ID / User Story ID / commitPattern', () => {
+  const dir = project();
+  try {
+    assert.equal(cli(['init', '--project', dir]).status, 0);
+    assert.equal(cli(['check-commit', '--project', dir, '--message', 'feat: 登录优化 REQ-20261215-001']).status, 0);
+    assert.equal(cli(['check-commit', '--project', dir, '--message', 'fix: 随手改一下']).status, 1);
+
+    const cfgFile = path.join(dir, 'ai-standard.config.json');
+    const cfg = JSON.parse(fs.readFileSync(cfgFile, 'utf8'));
+    cfg.userStoryIdPattern = 'US-[0-9]+';
+    cfg.commitPattern = '^(feat|fix): .+';
+    fs.writeFileSync(cfgFile, JSON.stringify(cfg, null, 2) + '\n');
+    assert.equal(cli(['check-commit', '--project', dir, '--message', 'feat: 登录优化 US-8891']).status, 0);
+    assert.equal(cli(['check-commit', '--project', dir, '--message', '随手写 REQ-20261215-001']).status, 1);
+  } finally { rmrf(dir); }
+});
+
+test('hooks 安装 commit-msg 门禁', () => {
+  const dir = project();
+  try {
+    assert.equal(cli(['init', '--project', dir]).status, 0);
+    const r = cli(['hooks', '--project', dir]);
+    assert.equal(r.status, 0, r.stderr);
+    const hook = path.join(dir, '.git', 'hooks', 'commit-msg');
+    assert.ok(fs.existsSync(hook));
+    assert.match(fs.readFileSync(hook, 'utf8'), /ai-dev-standard check-commit/);
+    const cfg = JSON.parse(fs.readFileSync(path.join(dir, 'ai-standard.config.json'), 'utf8'));
+    assert.equal(cfg.git.hook, true);
+  } finally { rmrf(dir); }
+});
+
+test('check-schema.sh 委托原生 openspec validate --strict 校验工件', () => {
+  const dir = project();
+  try {
+    assert.equal(cli(['init', '--project', dir]).status, 0);
+    const script = path.join(dir, '.ai-standard', 'openspec', 'scripts', 'check-schema.sh');
+    const base = spawnSync('sh', [script, '--project', dir], { encoding: 'utf8' });
+    assert.equal(base.status, 0, base.stdout + base.stderr);
+    assert.match(base.stdout, /schema: team-spec-driven/);
+    assert.match(base.stdout, /定制 Schema：team-spec-driven 结构与 4 份模板有效/);
+
+    // 原生 CLI 由项目侧提供；未安装时只校验 config，跳过工件用例
+    if (spawnSync('openspec', ['--version'], { encoding: 'utf8' }).status !== 0) return;
+
+    const change = path.join(dir, 'openspec', 'changes', 'demo-change');
+    fs.mkdirSync(path.join(change, 'specs', 'demo'), { recursive: true });
+    fs.writeFileSync(path.join(change, 'proposal.md'), [
+      '# Proposal', '', '## Why', '', 'Test the native schema.',
+      '', '## What Changes', '', '- Add demo capability',
+      '', '## Capabilities', '', '### New Capabilities', '', '- `demo`: Demo capability',
+      '', '### Modified Capabilities', '', '- None', '', '## Impact', '', '- none', ''
+    ].join('\n'));
+    fs.writeFileSync(path.join(change, 'specs', 'demo', 'spec.md'), [
+      '# Spec Delta', '', '## Purpose', '',
+      'Provides a demo capability for validating the native spec-driven workflow end to end.',
+      '', '## ADDED Requirements', '', '### Requirement: Demo works', '',
+      'The system SHALL provide a demo behavior.', '', '#### Scenario: Happy path', '',
+      '- **WHEN** the demo runs', '- **THEN** it succeeds', ''
+    ].join('\n'));
+    fs.writeFileSync(path.join(change, 'tasks.md'), [
+      '# Tasks', '', '## 1. Implementation', '',
+      '- [ ] 1.1 Implement demo and verify the demo test passes', ''
+    ].join('\n'));
+
+    const ok = spawnSync('sh', [script, '--project', dir, '--change', 'demo-change'], { encoding: 'utf8' });
+    assert.equal(ok.status, 0, ok.stdout + ok.stderr);
+    assert.match(ok.stdout, /结论：PASS/);
+
+    // 破坏原生 spec 格式（缺少 #### Scenario）后，strict 校验必须判 FAIL
+    fs.writeFileSync(path.join(change, 'specs', 'demo', 'spec.md'),
+      '# Spec Delta\n\n## ADDED Requirements\n\n### Requirement: Demo works\n\nNo scenario here.\n');
+    const bad = spawnSync('sh', [script, '--project', dir, '--change', 'demo-change'], { encoding: 'utf8' });
+    assert.equal(bad.status, 1);
+    assert.match(bad.stdout, /结论：FAIL/);
+  } finally { rmrf(dir); }
+});
+
+test('OpenCode Agent 定义与 default_agent 受基线校验保护', () => {
+  const dir = project();
+  try {
+    assert.equal(cli(['init', '--project', dir]).status, 0);
+    assert.equal(cli(['check', '--project', dir]).status, 0);
+
+    // 修改基线 Agent 定义 → check FAIL，sync --force 可恢复
+    const review = path.join(dir, '.opencode', 'agents', 'review.md');
+    fs.appendFileSync(review, '\n// 项目私自修改\n');
+    const failed = cli(['check', '--project', dir]);
+    assert.equal(failed.status, 1);
+    assert.match(failed.stdout, /OpenCode Agents/);
+    assert.equal(cli(['sync', '--project', dir]).status, 1);
+    assert.equal(cli(['sync', '--project', dir, '--force']).status, 0);
+    assert.equal(cli(['check', '--project', dir]).status, 0);
+    assert.doesNotMatch(fs.readFileSync(review, 'utf8'), /项目私自修改/);
+
+    // 项目自定义 Agent 文件允许存在（不计为基线漂移）
+    fs.writeFileSync(path.join(dir, '.opencode', 'agents', 'my-agent.md'), '# custom\n');
+    assert.equal(cli(['check', '--project', dir]).status, 0);
+
+    // default_agent 改为非 main 时必须报错
+    const ocFile = path.join(dir, 'opencode.jsonc');
+    fs.writeFileSync(ocFile, fs.readFileSync(ocFile, 'utf8').replace('"main"', '"build"'));
+    const badAgent = cli(['check', '--project', dir]);
+    assert.equal(badAgent.status, 1);
+    assert.match(badAgent.stdout, /default_agent=build/);
+  } finally { rmrf(dir); }
+});
+
+test('团队 Skill 通过 opencode.jsonc 的 skills 注册并被 check 保护', () => {
+  const dir = project();
+  try {
+    assert.equal(cli(['init', '--project', dir]).status, 0);
+    const ocFile = path.join(dir, 'opencode.jsonc');
+    const oc = JSON.parse(fs.readFileSync(ocFile, 'utf8'));
+    assert.deepEqual(oc.skills, ['./.ai-standard/skills']);
+
+    // 项目已有的 skills 条目必须保留，团队源追加在后面
+    fs.writeFileSync(ocFile, JSON.stringify({
+      $schema: 'https://opencode.ai/config.json',
+      default_agent: 'main',
+      skills: ['./team-skills']
+    }, null, 2) + '\n');
+    assert.equal(cli(['sync', '--project', dir, '--force']).status, 0);
+    const merged = JSON.parse(fs.readFileSync(ocFile, 'utf8'));
+    assert.deepEqual(merged.skills, ['./team-skills', './.ai-standard/skills']);
+
+    // 删掉注册后 check 必须 FAIL
+    fs.writeFileSync(ocFile, JSON.stringify({ default_agent: 'main' }, null, 2) + '\n');
+    const bad = cli(['check', '--project', dir]);
+    assert.equal(bad.status, 1);
+    assert.match(bad.stdout, /OpenCode Skill 注册/);
+    assert.equal(cli(['sync', '--project', dir, '--force']).status, 0);
+    assert.equal(cli(['check', '--project', dir]).status, 0);
+  } finally { rmrf(dir); }
+});
+
+test('团队规范正文通过 opencode.jsonc 的 instructions 自动加载并被 check 保护', () => {
+  const dir = project();
+  try {
+    assert.equal(cli(['init', '--project', dir]).status, 0);
+    const ocFile = path.join(dir, 'opencode.jsonc');
+    const oc = JSON.parse(fs.readFileSync(ocFile, 'utf8'));
+    assert.deepEqual(oc.instructions, ['./.ai-standard/agents-rules.md']);
+    assert.equal(cli(['check', '--project', dir]).status, 0);
+
+    // 项目已有的 instructions 条目必须保留，团队源追加在后面
+    fs.writeFileSync(ocFile, JSON.stringify({
+      $schema: 'https://opencode.ai/config.json',
+      default_agent: 'main',
+      instructions: ['./docs/project-notes.md']
+    }, null, 2) + '\n');
+    assert.equal(cli(['sync', '--project', dir, '--force']).status, 0);
+    const merged = JSON.parse(fs.readFileSync(ocFile, 'utf8'));
+    assert.deepEqual(merged.instructions, ['./docs/project-notes.md', './.ai-standard/agents-rules.md']);
+
+    // 删掉注册后 check 必须 FAIL：AGENTS.md 内的引用不会被 OpenCode 自动解析
+    fs.writeFileSync(ocFile, JSON.stringify({ default_agent: 'main' }, null, 2) + '\n');
+    const bad = cli(['check', '--project', dir]);
+    assert.equal(bad.status, 1);
+    assert.match(bad.stdout, /OpenCode 规范指令/);
+    assert.equal(cli(['sync', '--project', dir, '--force']).status, 0);
+    assert.equal(cli(['check', '--project', dir]).status, 0);
+  } finally { rmrf(dir); }
+});
+
+test('Confluence MCP 与 OpenSpec 依赖受 check 保护且保留项目已有 MCP 配置', () => {
+  const dir = project();
+  try {
+    assert.equal(cli(['init', '--project', dir]).status, 0);
+    const ocFile = path.join(dir, 'opencode.jsonc');
+    fs.writeFileSync(ocFile, JSON.stringify({
+      default_agent: 'main',
+      skills: ['./.ai-standard/skills'],
+      mcp: { servers: { custom: { type: 'local', command: ['npx', 'custom-mcp'] } } }
+    }, null, 2) + '\n');
+
+    assert.equal(cli(['sync', '--project', dir, '--force']).status, 0);
+    const merged = JSON.parse(fs.readFileSync(ocFile, 'utf8'));
+    assert.ok(merged.mcp.servers.custom, '项目已有 MCP server 必须保留');
+    assert.equal(merged.mcp.servers.atlassian.url, 'https://mcp.atlassian.com/v2/mcp');
+
+    delete merged.mcp.servers.atlassian;
+    fs.writeFileSync(ocFile, JSON.stringify(merged, null, 2) + '\n');
+    const badMcp = cli(['check', '--project', dir]);
+    assert.equal(badMcp.status, 1);
+    assert.match(badMcp.stdout, /Confluence MCP/);
+    assert.equal(cli(['sync', '--project', dir, '--force']).status, 0);
+    assert.equal(cli(['check', '--project', dir]).status, 0);
+
+    const pkgFile = path.join(dir, 'package.json');
+    const pkg = JSON.parse(fs.readFileSync(pkgFile, 'utf8'));
+    delete pkg.devDependencies['@fission-ai/openspec'];
+    fs.writeFileSync(pkgFile, JSON.stringify(pkg, null, 2) + '\n');
+    const badDep = cli(['check', '--project', dir]);
+    assert.equal(badDep.status, 1);
+    assert.match(badDep.stdout, /OpenSpec CLI 依赖/);
+    assert.equal(cli(['sync', '--project', dir, '--force']).status, 0);
+    assert.equal(cli(['check', '--project', dir]).status, 0);
+  } finally { rmrf(dir); }
+});
+
+test('init 检测到已安装 openspec CLI 时跳过 npm install，不生成 node_modules', () => {
+  const dir = project();
+  const fakeBin = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-standard-fake-bin-'));
+  try {
+    // 伪造 PATH 中的 openspec 命令，避免用例依赖本机是否全局安装
+    const fake = path.join(fakeBin, 'openspec');
+    fs.writeFileSync(fake, '#!/bin/sh\necho 9.9.9\n');
+    fs.chmodSync(fake, 0o755);
+    const env = { ...process.env, PATH: fakeBin + path.delimiter + process.env.PATH };
+    delete env.AI_STANDARD_NO_INSTALL;
+
+    const r = cli(['init', '--project', dir], ROOT, { env });
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stdout, /跳过 npm install/);
+    assert.match(r.stdout, /9\.9\.9/);
+    assert.match(r.stdout, /锁定版本 2\.4\.1/);
+    assert.ok(!fs.existsSync(path.join(dir, 'node_modules')), '不应生成 node_modules');
+    assert.ok(!fs.existsSync(path.join(dir, 'package-lock.json')), '不应生成 package-lock.json');
+
+    // 声明与 check 口径不变：仍锁定 2.4.1，check 保持 15 PASS
+    const pkg = JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf8'));
+    assert.equal(pkg.devDependencies['@fission-ai/openspec'], '2.4.1');
+    assert.equal(cli(['check', '--project', dir]).status, 0);
+  } finally { rmrf(dir); rmrf(fakeBin); }
+});
+
+test('detectOpenSpecCli 覆盖无 CLI 与项目本地 CLI 两种情形', () => {
+  const dir = project();
+  const emptyBin = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-standard-empty-bin-'));
+  try {
+    const init = require('../lib/commands/init');
+    const env = { ...process.env, PATH: emptyBin };
+    const missing = init.detectOpenSpecCli(dir, env);
+    assert.equal(missing.available, false);
+
+    const localBin = process.platform === 'win32' ? 'openspec.cmd' : 'openspec';
+    fs.mkdirSync(path.join(dir, 'node_modules', '.bin'), { recursive: true });
+    fs.writeFileSync(path.join(dir, 'node_modules', '.bin', localBin), '');
+    const local = init.detectOpenSpecCli(dir, env);
+    assert.equal(local.available, true);
+    assert.equal(local.source, 'project');
+  } finally { rmrf(dir); rmrf(emptyBin); }
+});
+
+test('旧 2.0.3 项目升级 sync 自动迁移到 team-spec-driven 并补齐定制 Schema', () => {
+  const dir = project();
+  try {
+    assert.equal(cli(['init', '--project', dir]).status, 0);
+
+    const cfgFile = path.join(dir, 'ai-standard.config.json');
+    const cfg = JSON.parse(fs.readFileSync(cfgFile, 'utf8'));
+    cfg.version = '2.0.3';
+    cfg.openspec.schema = 'spec-driven';
+    delete cfg.openspec.schemaFile;
+    // 模拟旧版 Agent 名单，sync 应同步为当前包的 3 个基线定义
+    cfg.opencode.agents = ['main', 'frontend', 'backend', 'review'];
+    fs.writeFileSync(cfgFile, JSON.stringify(cfg, null, 2) + '\n');
+
+    const stateFile = path.join(dir, '.ai-standard', 'INSTALLED.json');
+    const state = JSON.parse(fs.readFileSync(stateFile, 'utf8'));
+    state.version = '2.0.3';
+    // 模拟 2.0.3：externalFiles 只有 4 个 Agent，没有定制 Schema
+    for (const key of Object.keys(state.externalFiles)) {
+      if (key.startsWith('openspec/schemas/')) delete state.externalFiles[key];
+    }
+    fs.writeFileSync(stateFile, JSON.stringify(state, null, 2) + '\n');
+    fs.rmSync(path.join(dir, 'openspec', 'schemas'), { recursive: true, force: true });
+
+    const osCfg = path.join(dir, 'openspec', 'config.yaml');
+    fs.writeFileSync(osCfg,
+      fs.readFileSync(osCfg, 'utf8').replace(/^schema:.*$/m, 'schema: spec-driven') +
+      '\n# 项目自定义内容（迁移后应保留）\n');
+
+    const r = cli(['sync', '--project', dir]);
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stdout, /schema 迁移为 team-spec-driven/);
+
+    const after = JSON.parse(fs.readFileSync(cfgFile, 'utf8'));
+    assert.equal(after.openspec.schema, 'team-spec-driven');
+    assert.deepEqual(after.opencode.agents, ['main', 'coder', 'review']);
+    const osText = fs.readFileSync(osCfg, 'utf8');
+    assert.match(osText, /^schema:\s*team-spec-driven\s*$/m);
+    assert.match(osText, /项目自定义内容/);
+    assert.ok(fs.existsSync(path.join(dir, 'openspec', 'schemas', 'team-spec-driven', 'templates', 'spec.md')));
+    assert.equal(cli(['check', '--project', dir]).status, 0);
+  } finally { rmrf(dir); }
+});
+
+test('定制 Schema 被原生 CLI 解析，团队扩展模板生效且 strict 校验可用', () => {
+  const dir = project();
+  try {
+    assert.equal(cli(['init', '--project', dir]).status, 0);
+    if (spawnSync('openspec', ['--version'], { encoding: 'utf8' }).status !== 0) return;
+
+    const which = spawnSync('openspec', ['schema', 'which', 'team-spec-driven'], { cwd: dir, encoding: 'utf8' });
+    assert.equal(which.status, 0, which.stdout + which.stderr);
+    assert.match(which.stdout, /Source: project/);
+
+    const tpl = spawnSync('openspec', ['templates', '--schema', 'team-spec-driven', '--json'], { cwd: dir, encoding: 'utf8' });
+    assert.equal(tpl.status, 0, tpl.stdout + tpl.stderr);
+    const resolved = JSON.parse(tpl.stdout.slice(tpl.stdout.indexOf('{')));
+    assert.equal(Object.keys(resolved).length, 4);
+    for (const [id, info] of Object.entries(resolved)) {
+      assert.equal(info.source, 'project', id + ' 必须解析到项目本地模板');
+      assert.ok(info.path.startsWith(fs.realpathSync(dir)), id + ' 模板路径应在项目内');
+    }
+
+    const change = path.join(dir, 'openspec', 'changes', 'team-change');
+    fs.mkdirSync(change, { recursive: true });
+    const ins = spawnSync('openspec', ['instructions', 'specs', '--change', 'team-change'], { cwd: dir, encoding: 'utf8' });
+    assert.equal(ins.status, 0, ins.stdout + ins.stderr);
+    assert.match(ins.stdout, /schema="team-spec-driven"/);
+    for (const marker of ['关联 REQ ID', '正常核心路径', '异常路径', '边界路径']) {
+      assert.ok(ins.stdout.includes(marker), '团队模板内容应注入 instructions：' + marker);
+    }
+
+    // 按团队模板格式（Purpose 段内元信息 + 三类 GIVEN/WHEN/THEN 场景）填写真实 delta
+    fs.mkdirSync(path.join(change, 'specs', 'demo'), { recursive: true });
+    fs.writeFileSync(path.join(change, 'proposal.md'), [
+      '# Proposal', '', '## Why', '', '模板兼容性验证', '',
+      '## What Changes', '', '- add demo', '', '## Capabilities', '',
+      '### New Capabilities', '', '- `demo`: Demo capability', '',
+      '### Modified Capabilities', '', '- None', '', '## Impact', '', '- none', ''
+    ].join('\n'));
+    fs.writeFileSync(path.join(change, 'specs', 'demo', 'spec.md'), [
+      '# Spec Delta', '', '## Purpose', '',
+      '提供用于验证团队定制模板与原生 strict 校验兼容性的示例能力，覆盖正常、异常与边界场景的完整规格描述。', '',
+      '- **关联 REQ ID**：REQ-20261215-001', '- **关联 Design 章节**：§3 / §4', '',
+      '## ADDED Requirements', '', '### Requirement: Demo works', '',
+      '系统 SHALL 提供示例行为。', '',
+      '#### Scenario: 正常核心路径 - 正常提交', '',
+      '- **GIVEN** 前置条件', '- **WHEN** 触发动作', '- **THEN** 预期结果', '',
+      '#### Scenario: 异常路径 - 参数非法', '',
+      '- **GIVEN** 异常前提', '- **WHEN** 触发动作', '- **THEN** 预期拦截', '',
+      '#### Scenario: 边界路径 - 空列表', '',
+      '- **GIVEN** 边界条件', '- **WHEN** 触发动作', '- **THEN** 预期空数组 []', ''
+    ].join('\n'));
+    fs.writeFileSync(path.join(change, 'tasks.md'), [
+      '# Tasks', '', '## 1. Implementation', '', '- [ ] 1.1 Implement demo and verify test passes', ''
+    ].join('\n'));
+
+    const script = path.join(dir, '.ai-standard', 'openspec', 'scripts', 'check-schema.sh');
+    const ok = spawnSync('sh', [script, '--project', dir, '--change', 'team-change'], { encoding: 'utf8' });
+    assert.equal(ok.status, 0, ok.stdout + ok.stderr);
+    assert.match(ok.stdout, /结论：PASS/);
+
+    // 破坏原生 #### Scenario 格式后 strict 必须 FAIL
+    fs.writeFileSync(path.join(change, 'specs', 'demo', 'spec.md'),
+      fs.readFileSync(path.join(change, 'specs', 'demo', 'spec.md'), 'utf8')
+        .replace(/#### Scenario:/g, '### Scenario:'));
+    const bad = spawnSync('sh', [script, '--project', dir, '--change', 'team-change'], { encoding: 'utf8' });
+    assert.equal(bad.status, 1);
+    assert.match(bad.stdout, /结论：FAIL/);
+  } finally { rmrf(dir); }
+});
+
+test('npm 发布包不携带工作区内部目录', () => {
+  const r = spawnSync('npm', ['pack', '--dry-run', '--json'], {
+    cwd: ROOT, encoding: 'utf8', maxBuffer: 10 * 1024 * 1024
+  });
+  assert.equal(r.status, 0, r.stderr);
+  const entries = JSON.parse(r.stdout)[0].files.map((f) => f.path);
+  assert.ok(entries.length > 0, '发布包不应为空');
+  for (const p of entries) {
+    assert.ok(!p.startsWith('.workbuddy/'), '发布包不应包含 .workbuddy/：' + p);
+    assert.ok(!p.startsWith('test/'), '发布包不应包含测试目录：' + p);
+    assert.ok(!p.startsWith('examples/'), '发布包不应包含示例工程：' + p);
+  }
+});

@@ -1,0 +1,124 @@
+# Changelog
+
+## 2.3.1
+
+`init` 安装前先预检 OpenSpec CLI，已装即跳过 `npm install`，避免业务项目产生不必要的 `node_modules`。
+
+- **问题**：2.2.1 起 `init` 无条件执行 `npm install` 安装 `@fission-ai/openspec@2.4.1`，但团队把 openspec 全局安装，业务项目里又多出一份本地依赖与 `node_modules/` / `package-lock.json`。
+- **修复**：`init` 在 `npm install` 前调用 `detectOpenSpecCli()`，依次探测业务项目 `node_modules/.bin/openspec` 与 PATH 中的全局 `openspec --version`；**命令可用即跳过安装**（团队口径，不强制全局版本与锁定版本一致），仅在版本与 `2.4.1` 不符时给出提示，不阻断流程；未检测到 CLI 时才执行 `npm install`。
+- **口径不变**：`package.json` 的 `devDependencies["@fission-ai/openspec"] = "2.4.1"` 仍由 `init` 写入、`sync` 同步版本，`check` 只校验声明，因此 15 PASS / 0 FAIL 验收不变；`--no-install` 与 `AI_STANDARD_NO_INSTALL=1` 保留。
+- **测试**：新增 2 个用例（伪造 PATH 中的 CLI 验证跳过安装且不生成 `node_modules` / `package-lock.json`；无 CLI 与项目本地 CLI 两种探测结果），`npm test` 15/15 通过。
+- **文档**：CLI help、README（目录树 / 命令表 / 选项 / §4.2 / 项目级适配表 / §9 / §10）、示例 README 同步；四处版本与培训文档配套版本、测试数同步到 2.3.1。
+- **升级注意**：`npm install -D @team/ai-dev-standard@2.3.1 && npx ai-dev-standard sync && npx ai-dev-standard check`。本次只改 CLI 安装预检逻辑与文档，基线文件无增删，`sync` 不产生新落盘内容；已全局安装 openspec 的项目执行 `init` 不再生成 `node_modules`。
+
+## 2.3.0
+
+把 `AGENTS.md` 从「团队规范全文」改为「红线摘要 + 项目自有内容」，完整正文移到 `.ai-standard/agents-rules.md` 并由 OpenCode 的 `instructions` 自动加载，从根本上消除业务项目编辑 AGENTS.md 与团队规范的冲突。
+
+- **问题**：项目根 `AGENTS.md` 原托管区块承载完整规范，业务方编辑项目说明时容易误改团队规则；OpenCode 官方明确**不解析 AGENTS.md 内的文件引用**，单纯写「详见 .ai-standard/xxx.md」不能保证规范生效。
+- **结构变更**：`standard/AGENTS.md` 瘦身为红线、门禁、流程与 Agent 分工摘要（约 30 行），仍注入业务项目 AGENTS.md 的托管区块；原完整正文移到 `standard/agents-rules.md`，安装为 `.ai-standard/agents-rules.md` 并纳入基线哈希校验，项目不得修改。
+- **自动加载**：`init` / `sync` 在 `opencode.jsonc` 写入 `instructions: ["./.ai-standard/agents-rules.md"]`，追加而非覆盖项目已有的 `instructions` 条目，保留 JSONC 注释；OpenCode 会话启动时自动把正文作为系统指令注入上下文，本地文件改动热更新。
+- **校验加固**：`check` 新增「OpenCode 规范指令」项，缺失注册判 FAIL。新装项目期望从 14 PASS 变为 **15 PASS / 0 FAIL**。摘要与正文内容一致，非 OpenCode 工具（不读 opencode.jsonc）仍可从 AGENTS.md 摘要获得红线兜底。
+- **版本同步**：`package.json` / `standard/openspec/openspec-version` / `examples/business-project/ai-standard.config.json` 升到 2.3.0；README / 示例 README / 培训文档的安装命令、配套版本与 PASS 数同步。安装到 `.ai-standard/` 的基线文件 28 → 29，npm 包 55 → 56 文件。
+- **测试**：`npm test` 13/13 通过（新增 instructions 注册、保留项目条目、check 保护专项用例）；`npm run pack:check` 通过。
+- **升级注意**：`npm install -D @team/ai-dev-standard@2.3.0 && npx ai-dev-standard sync && npx ai-dev-standard check`。`sync` 会补装 `.ai-standard/agents-rules.md`、把 AGENTS.md 托管区块替换为摘要、并给已有 `opencode.jsonc` 补上 `instructions` 注册；项目写在区块外的内容与项目自己的 instructions 条目均保留。
+
+## 2.2.1
+
+修复「团队 Skill 已落盘但工具无法发现」的接入缺口，把 Confluence MCP 端点与 OpenSpec CLI 纳入 `init` 一次性落地，并加固发布产物边界。
+
+- **问题**：5 个 `SKILL.md` 按 V1.2 §3 装在 `.ai-standard/skills/`，但 OpenCode 只发现 `.opencode/skills/` 等约定目录或 `opencode.jsonc` 中显式声明的 `skills` 源；此前生成的配置只有 `default_agent: main`，模型看不到这些 Skill，`check` 却报 PASS。
+- **修复**：`init` / `sync` 在 `opencode.jsonc` 写入 `skills: ["./.ai-standard/skills"]`，追加而非覆盖项目已有 `skills` 条目，保留 JSONC 注释；`check` 新增「OpenCode Skill 注册」校验，缺失注册判 FAIL。Skill 文件仍只有 `.ai-standard/skills/` 一份基线，不复制第二份。
+- **发布边界**：新增根目录 `.npmignore` 显式排除 `.workbuddy/`；smoke 用例断言 tarball 不含 `.workbuddy/`、`test/`、`examples/`。原 `files` 白名单本已排除，发布包文件数不变；shasum 随本次全部代码改动更新。
+- **Confluence MCP 接入**：`init` / `sync` 在 `opencode.jsonc` 的 `mcp.servers` 写入 Atlassian Cloud v2 端点 `https://mcp.atlassian.com/v2/mcp`（服务器名 `atlassian`），追加而不覆盖项目已有 MCP server；不写凭据，首次由使用者执行 `opencode mcp auth atlassian` 完成 OAuth。`check` 校验端点注册，缺失判 FAIL。
+- **OpenSpec CLI 自动落地**：业务项目 `package.json` 的 `devDependencies` 写入 `@fission-ai/openspec@2.4.1`，`init` 自动执行 `npm install`（`--no-install` 可跳过），`sync` 同步版本；`check` 校验声明。OpenSpec 2.x 要求 Node ≥ 22.20.0，本包 `engines` 同步提高。
+- **文档**：README / 基线 `AGENTS.md` / 示例 README 说明 Skill 注册、MCP 与依赖机制；`check` 期望值改为 14 PASS。
+- **测试**：`npm test` 12/12 通过；`npm run pack:check` 仍 55 文件（仅包内文件内容变化）。
+- **升级注意**：`npm install -D @team/ai-dev-standard@2.2.1 && npx ai-dev-standard sync && npm install && npx ai-dev-standard check`；`sync` 会给已有 `opencode.jsonc` 补上 `skills` 与 MCP 注册，并同步 OpenSpec 依赖版本。Node < 22.20 的项目需先升级运行时。
+
+## 2.2.0
+
+新增**跨仓协作规则**，把同一父目录下多个独立 Git 仓库的提交边界、REQ 关联、契约主仓、联调与交付口径写成强制规则；单仓库项目（含 monorepo）不受影响，继续按 `00`–`05` 执行。
+
+- **新规则**：新增 `standard/common/rules/06-cross-repository-collaboration.md`。明确父目录只是工作区容器、各仓库根目录才是 Git 提交边界；两个仓库分别建分支、分别 Commit、分别 MR、分别 CI 与 Archive，用同一 REQ ID 串联；不得在父目录一次提交多个仓库，也不得合并成一条 Commit。
+- **适用范围**：显式声明单仓库项目（含 monorepo）不适用，不新增额外提交、MR 或 OpenSpec 工件步骤；跨仓变更默认按 L2 处理，例外须人工确认。
+- **工件与门禁**：Proposal 增加「跨仓协作 / 契约主仓」，Design 增加「跨仓契约版本与发布顺序」；`git-workflow-guard` 增加跨仓提交边界、MR 交叉引用与契约版本检查项；`openspec/config.yaml` 的 `context` / `rules` / `operations` 同步注入团队增量约束。
+- **基线同步**：`common/INDEX.md`、`AGENTS.md`、`rules/04`、`rules/05`、基线 `INDEX.md` / `README.md` 与包 README 均引用新规则；规则数 6 → 7，安装到 `.ai-standard/` 的基线文件 27 → 28，npm 包 54 → 55 文件。
+- **版本同步**：`package.json` / `standard/openspec/openspec-version` / `examples/business-project/ai-standard.config.json` 升到 2.2.0；README 与示例 README 安装命令、培训文档配套版本同步。
+- **测试**：`npm test` 9/9 通过；init 落盘断言新增 `06-cross-repository-collaboration.md`，基线文件数断言 27 → 28；`npm run pack:check` 通过。
+- **升级注意**：`npm install -D @team/ai-dev-standard@2.2.0 && npx ai-dev-standard sync && npx ai-dev-standard check`。`sync` 会把新规则文件补装到 `.ai-standard/common/rules/` 并更新配置版本；单仓库项目无需改变提交方式。
+
+## 2.1.1
+
+把 V1.2 §6.1 修订的**团队宣贯口径说明随包分发**，业务项目升级后可直接查阅统一说法；仅新增随包文档，不改变任何基线、CLI 与 Agent 定义。
+
+- **随包文档**：新增 `docs/team-training-6.1-agent-roles.md`（160 行），含 30 秒统一口径、§6.1 建议修订稿与 9 维前后对照、5 条理由链、三角色权限表与派单规范、明确不变项、各岗位动作、升级落地状态、8 条 FAQ 与宣贯检查清单；`package.json` 的 `files` 加入 `docs/`，npm 包 53 → 54 文件。
+- **不安装到业务项目**：`docs/` 只随 npm 包分发供团队查阅，`init` / `sync` 不落盘该目录；业务项目安装内容、`INSTALLED.json` 哈希清单、`externalFiles`（8 项）与 `check` 结论均不变。
+- **口径约束**：开篇即标明 **V1.2 §6.1 正式条文修订仍为待办**，本说明是条文定稿前的统一宣贯口径，不冒充规范条文；技术实现细节（OpenCode 运行时机制、哈希清单、externalFiles 数量）不进培训主叙事。
+- **版本同步**：`package.json` / `standard/openspec/openspec-version` / `examples/business-project/ai-standard.config.json` 升到 2.1.1；README 与示例 README 的安装命令、包目录结构，以及培训文档内的配套版本与升级命令同步。
+- **升级注意**：`npm install -D @team/ai-dev-standard@2.1.1 && npx ai-dev-standard sync && npx ai-dev-standard check`；2.1.0 → 2.1.1 无基线文件增删，但 `sync` 会同步 `ai-standard.config.json` 的 `version`。
+
+## 2.1.0
+
+把 V1.2 §6.1 的「主 Agent + 前端 Agent + 后端 Agent + Review Agent」四角色合并为**主 Agent + 实现 Agent（coder） + 独立审查 Agent（review）**三角色：按技术栈分工改为按变更范围派单，消除端侧边界扯皮与调度开销；独立审查仍由权限层强制隔离。
+
+- **基线 Agent**：删除 `standard/opencode/agents/{frontend,backend}.md`，新增 `coder.md`；`main.md` 的 `subagent` 白名单由 3 个改为 `coder` / `review`，调度第 4 步改为「按变更范围派单」，派单须显式给定实现范围（端 / 模块 / 文件集合）并附带 Design 接口契约片段；L1 或单端、单模块改动只起一个 coder 会话，互不相干范围可并行派单（建议并发不超过 3 个），跨范围契约、共享类型与文件冲突由 Main 收口。`coder.md` 合并原两端实现清单与红线，新增「不超出 Main 指定的实现范围」与「多实例并行纪律」。
+- **保守口径**：Main Agent **一律不写实现代码**（不放宽原红线）；并发上限写 3；OpenCode 运行时机制描述不写进基线 prompt，仅记录在本文档与发布说明；`review` 的 `edit` / `shell` / `subagent` 全部 deny 不变。
+- **CLI / 清单**：`init` 生成的 `ai-standard.config.json` 中 `opencode.agents` 改为 `main` / `coder` / `review`；`check` 的 Agent 就绪文案同步；`init` 与 `sync` 共用新增的 `opencode.agentNames()` 单一来源，`sync` 升级时同步 `opencode.agents`（避免残留旧 Agent 名，也避免名单顺序随目录遍历变化）。`manifest.js` / `opencode.js` 无需改动——`externalBaselineFiles()` 按目录扫描，`sync` 的 `externalRemoved` 会自动删除哈希未变的旧 `frontend.md` / `backend.md` 并补装 `coder.md`；`externalFiles` 由 9 个（4 Agent + 5 Schema）变为 8 个（3 Agent + 5 Schema）。
+- **测试**：`npm test` 9/9 通过；init 落盘文件断言改为 3 个 Agent，`externalFiles` 断言 9→8，新增 `coder.md` 的 `mode: subagent` 与嵌套 deny 断言。
+- **文档**：README（§1/§2/§3/§4.1/§5/§9）、`AGENTS.md` §4、基线 README/INDEX、`01-code-implementation.md` §2/§3、`tasks.md` 模板、examples 全部同步；`tasks.md` 由「契约 / 后端 / 前端 / 验收四轨」改为「契约 / 实现（按派单范围，可多轨）/ 验收三轨」。
+- **升级注意**：`npm install -D @team/ai-dev-standard@2.1.0 && npx ai-dev-standard sync && npx ai-dev-standard check`。若项目私自修改过 `frontend.md` / `backend.md`，`sync` 会按既有逻辑拒绝执行，需人工 `git checkout` 还原或加 `--force` 用包内基线覆盖；`ai-standard.config.json` 的 `opencode.agents` 由 `sync` 同步。
+- **规范前提（待办）**：V1.2 §6.1 的四角色定义需同步修订为「主 Agent + 实现 Agent + 独立审查 Agent」，并把「按技术栈分工」改为「按变更范围派单」。本版本先落地包内实现，规范文档修订与团队培训口径同步仍为待办事项。
+
+> 实测依据：本机 OpenCode CLI v2.5.1 验证同一 subagent 可起多个并行后台会话（2 / 3 实例，启动差 0–1 秒、执行区间重叠）；父 Agent 的 `subagent` 白名单按 agent ID 放行、不限实例数，子 Agent 自身 `subagent: * deny` 不影响父级启动多个实例。
+
+## 2.0.4
+
+恢复 V1.2 §5 要求的 `team-spec-driven` 定制 Schema，改用 OpenSpec 官方 `schema fork` 机制（在 2.3.0 实测可用），不再自研与 CLI 不互通的 Schema。
+
+- **定制 Schema**：新增 `standard/openspec/schemas/team-spec-driven/`（`schema.yaml` + `templates/` 4 份模板）。`schema.yaml` 由 `openspec schema fork spec-driven team-spec-driven` 生成，完整继承原生 artifact `instruction` 与 `apply` 段，仅改 `name` / `description`；**不重写流转引擎**。
+- **4 份模板**：在原生骨架上扩展团队内容，保留 `## Capabilities` / `## ADDED Requirements` / `### Requirement:` / `#### Scenario:` + WHEN/THEN / `- [ ] N.N` 等原生格式，确保 `openspec validate --strict` 与 Archive 可用。新增 REQ/Confluence 追溯、In/Out of Scope、变更分级、复用盘点、库表字段、接口契约、前后端分轨与验收/归档门禁；修正与 `rules/03` 冲突的「L3 第三级」写法。
+- **落点与激活**：定制 Schema 安装到业务项目 `openspec/schemas/team-spec-driven/`（原生 CLI 唯一识别的项目本地路径），`openspec/config.yaml` 的 `schema` 改为 `team-spec-driven`；`context` / `rules` / `operations` 完全兼容（artifact id 未变）。
+- **CLI**：`manifest` 外部基线映射扩展（4 个 Agent + 5 个 Schema 文件 = 9 个 `externalFiles`）；`init` / `sync` 安装与同步；`check` 新增「OpenSpec 定制 Schema」校验项；`package.json` 的 `openspecSchema` 改为 `team-spec-driven`；`sync` 把旧 `spec-driven` 配置最小迁移到 `team-spec-driven`（保留项目自定义内容）。
+- **校验脚本**：`check-schema.sh` 先校验 `schema: team-spec-driven` 与 `schema.yaml` 就绪，再执行 `openspec schema validate team-spec-driven`（结构与模板），最后 `openspec validate --strict`；`build-config.sh` 文案同步。
+- **测试/文档**：新增「定制 Schema 解析与模板生效」用例（共 9 个）；README、基线 README/INDEX、AGENTS、05 工件契约标准、03 变更分级、00 总览、`team-change-classify` 输出契约、3 个 Agent 定义、examples 全部同步。
+- **升级注意**：`npm install -D @team/ai-dev-standard@2.0.4 && npx ai-dev-standard sync && npx ai-dev-standard check`；已存在的旧 change 若 `.openspec.yaml` 显式写了 `schema: spec-driven`，仍按原生 Schema 处理，新 change 使用定制 Schema。
+
+> 2.0.3 中「改用原生 `spec-driven`、不再维护独立 Schema」的结论在本版本被替换：自定义模板通过官方 fork 机制实现，与原生 CLI 完全互通。
+
+## 2.0.3
+
+改用 OpenSpec 原生 `spec-driven` Schema，移除自研的 `team-spec-driven` 定制 Schema（与原生 CLI 不互通，实测 `openspec schema which` / `openspec new change` 均无法识别）。
+
+- **配置**：`standard/openspec/config.yaml` 改为 `schema: spec-driven`，删除 `schemaFile` / `standardVersion` / `specDocVersion`；团队强制约束迁移到原生支持的 `context` / `rules`（按 artifact id）/ `operations.apply|archive.guidance`。
+- **基线**：删除 `standard/openspec/schemas/team-spec-driven/`（schema.yaml + 4 个模板），基线文件 32 → 27，npm 包 54 → 49 文件。
+- **校验**：`check-schema.sh` 由自研工件契约校验改为委托 `openspec validate --strict`（可指定 `--change`），保留 `PASS` / `FAIL` / `NEEDS_HUMAN_REVIEW` 结论口径与 CI 退出码；`build-config.sh` 同步文案。
+- **CLI**：`package.json` 的 `openspecSchema` 改为 `spec-driven`；`check` 不再校验定制 Schema 文件与 4 个模板，改为校验 `schema: spec-driven` 与 `check-schema.sh` 就绪；`init` 生成的 `ai-standard.config.json` 移除 `schemaFile`；`sync` 升级时同步 `openspec.schema` 并对旧 `openspec/config.yaml` 做最小迁移（只替换 schema 行、删废弃字段，保留项目自定义内容）。
+- **测试/文档**：smoke 用例改为用原生工件格式（`#### Scenario` + WHEN/THEN）验证 strict 校验通过与失败，并新增「旧项目升级自动迁移」用例（共 8 个）；README、INDEX、AGENTS、05 工件契约标准、Agent 定义与 `team-change-classify` 输出契约同步。
+- **配置精简**：移除 `context` 中复述原生工件链、与 `operations.archive.guidance` 重复的门禁行；`rules` 由 17 条精简为 11 条团队增量约束（格式与 delta 要求交由原生 artifact `instruction` 与模板承载，不再复述）；`build-config.sh` 的上下文锚点移出 `context` 块，不再污染 `<project_context>`；同步修正 5 处遗留的 Given/When/Then 旧格式措辞，并在 05 工件契约标准中注明文档层与运行时注入层的分工。
+
+> 与规范文档 V1.2 §5「统一 `team-spec-driven` Schema」存在差异：本版本起以原生 Schema 承载规格驱动流程，团队强制规则通过项目配置与公共基线表达，不再维护独立 Schema。
+
+## 2.0.2
+
+补齐 V1.2 §6.1 定义的 4 个 Agent 的**可执行定义**，从「职责描述」变为 OpenCode 可调度实体：
+
+- 新增 `standard/opencode/agents/{main,frontend,backend,review}.md`（OpenCode V2 格式：frontmatter 的 `description` / `mode` / `permissions`，正文为 system prompt）。`main` 为 primary 且 `subagent` 白名单只放行其余三个；`review` 的 `edit`/`shell`/`subagent` 全部 deny，从权限层落实「独立质量审查」。
+- CLI 扩展：`manifest` 新增 `externalFiles` 清单（外部基线映射到项目 `.opencode/agents/`，纳入哈希漂移校验）；`init`/`sync` 安装与同步 4 个定义并合并 `opencode.jsonc` 的 `default_agent: main`（保留已有 JSONC 注释与配置）；`check` 新增 Agent 定义与 default_agent 两项校验；`ai-standard.config.json` 新增 `opencode` 接入字段。
+- 同步 `AGENTS.md`、`standard/README.md`、`standard/INDEX.md`、包 README、examples 说明；基线文件 32 个 + 外部 Agent 定义 4 个。
+
+## 2.0.1
+
+- `grill-me` 补齐「外部引入」：合并上游 `grilling` 原语方法论核心（design tree / frontier / rounds / 推荐答案格式 / 事实与决策分离 / frontier 清空 + 用户确认收尾），按 V1.2 裁剪为「一次聚焦一个关键问题」，并显式声明上游与团队规范冲突时的优先级。
+- 新增 `.ai-standard/skills/grill-me/UPSTREAM-LICENSE.md`（MIT，Copyright (c) 2026 Matt Pocock），满足 MIT 版权声明保留要求。
+- 同步 `standard/skills/INDEX.md` 与包 README 的外部引入说明；基线文件由 31 个增至 32 个，已安装项目需 `npm install -D @team/ai-dev-standard@2.0.1 && npx ai-dev-standard sync`。
+
+## 2.0.0
+
+首个版本，依据《团队 AI 研发规范 V1.2》实现公共团队规范，并改为 npm 包管理/安装方式。
+
+- **分发**：`@team/ai-dev-standard`，CLI `ai-dev-standard`，零第三方运行时依赖（Node >= 18）。
+- **CLI**：`init` / `sync` / `check`(doctor) / `status` / `hooks` / `check-commit`；`INSTALLED.json` 基线哈希清单、`AGENTS.md` 托管区块、项目配置合并与完整性校验。
+- **公共基线**：`AGENTS.md`、`common/rules`（6）、`common/standards`（6）、`domains`、`skills`（5）、`openspec` 定制 Schema 与 4 个工件模板、2 个校验/生成脚本。
+- **门禁**：`git-workflow-guard` 配套 `commit-msg` Hook，支持项目既有 User Story ID 与 commitPattern 适配。
+- **测试**：6 个端到端 smoke 测试；npm pack 与真实安装到业务项目验证通过。

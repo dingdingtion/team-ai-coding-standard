@@ -1,0 +1,45 @@
+# OpenSpec 项目级配置（由 @team/ai-dev-standard init 生成）
+# 采用团队定制 team-spec-driven schema（原生 spec-driven 的官方 fork，落在 openspec/schemas/team-spec-driven/）
+# 保留原生流转引擎与工件指令，仅覆盖 4 份工件模板；团队强制约束通过 context / rules / operations 承载。
+# 项目上下文由 build-config.sh 注入到 context 末尾
+schema: team-spec-driven
+
+context: |
+  团队 AI 研发规范 V1.2：Confluence 是正式业务需求与业务规则的唯一权威来源。
+  所有代码变更必须关联 REQ ID；业务规则必须经过人工确认，AI 不得自行修改。
+  代码实现与 Code Review 分离。
+  Git Commit 与 OpenSpec Archive 相互独立。
+  涉及两个及以上独立 Git 仓库时按 `06-cross-repository-collaboration.md` 执行；单仓库项目不受影响。
+  所有文档必须使用中文。
+
+rules:
+  proposal:
+    - 必须记录 REQ ID、Confluence 正式需求 URL 与实际读取的 Confluence 版本
+    - 必须记录已确认的业务决策、In Scope / Out of Scope、Pending Clarifications
+    - 不得仅引用 REQ ID 而忽略需求版本与已确认决策
+    - 跨仓变更须互相引用对端仓库与 Change ID，并明确「契约主仓」；单仓写「无」
+  specs:
+    - 场景必须覆盖正常、异常和边界情况
+    - 业务规则必须可追溯到 Confluence 正式需求或已确认决策
+    - 不得将待确认事项转化为正式业务规则
+  design:
+    - 跨模块改造、核心架构调整、复杂业务流程、数据模型调整、复杂接口协作或多方案取舍时必须补充
+    - 技术方案需覆盖模块职责、核心流程、数据模型与接口设计
+    - 技术方案不得改变未经授权的业务规则
+    - 跨仓变更须记录对端仓库、契约版本、兼容策略、发布顺序与回滚方案
+  tasks:
+    - 按业务功能纵向拆分，覆盖前端、后端、接口、数据层及测试与验证任务
+    - 不得遗漏 Specs 中定义的业务场景
+
+operations:
+  apply:
+    guidance:
+      - 每轮有交付意义的修改经必要验证后形成可追溯 Git 提交，Commit 与 MR 保留 REQ ID
+      - 跨仓提交须在各仓库根目录分别执行 git add / git commit / MR，不得在父目录一次提交多个仓库
+      - 按 Specs 和 Tasks 完成验证：代码格式与静态检查、单元/接口测试、联调、业务场景、异常边界与必要回归测试
+  archive:
+    guidance:
+      - 必须在独立 Review、CI 质量门禁与 doc-sync 一致性检查全部通过后执行
+      - 必要的 Confluence 同步内容提交人工审核并记录人工合并结果
+      - 跨仓需求需两端各自通过门禁后再归档，整体完成以两端均 PASS 为准
+      - Archive 不代替 Git Commit、MR 或 Confluence 文档合并

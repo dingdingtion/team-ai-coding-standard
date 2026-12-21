@@ -1,0 +1,64 @@
+{
+  "name": "@team/ai-dev-standard",
+  "version": "2.3.1",
+  "description": "团队 AI 研发规范公共基线，通过 npm 包分发并安装到业务项目",
+  "keywords": [
+    "ai-dev-standard",
+    "AGENTS.md",
+    "openspec",
+    "opencode",
+    "skills",
+    "team-standard"
+  ],
+  "license": "UNLICENSED",
+  "engines": {
+    "node": ">=22.20.0"
+  },
+  "bin": {
+    "ai-dev-standard": "bin/ai-dev-standard.js"
+  },
+  "main": "lib/index.js",
+  "files": [
+    "bin/",
+    "lib/",
+    "standard/",
+    "docs/",
+    "README.md",
+    "CHANGELOG.md"
+  ],
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "pack:check": "npm pack --dry-run"
+  },
+  "aiDevStandard": {
+    "specDocVersion": "V1.2",
+    "targetDir": ".ai-standard",
+    "configFile": "ai-standard.config.json",
+    "agentsFile": "AGENTS.md",
+    "openspecSchema": "team-spec-driven",
+    "openspecPackage": "@fission-ai/openspec",
+    "openspecVersion": "2.4.1",
+    "confluenceMcp": {
+      "name": "atlassian",
+      "url": "https://mcp.atlassian.com/v2/mcp"
+    },
+    "reqIdPattern": "REQ-[0-9]{8}-[0-9]{3}",
+    "skills": [
+      "requirement-fetch",
+      "grill-me",
+      "team-change-classify",
+      "doc-sync",
+      "git-workflow-guard"
+    ]
+  },
+  "publishConfig": {
+    "access": "restricted"
+  },
+  "directories": {
+    "doc": "docs",
+    "example": "examples",
+    "lib": "lib",
+    "test": "test"
+  },
+  "author": ""
+}
