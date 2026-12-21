@@ -11,6 +11,7 @@ coverage/
 .env
 .env.*
 *.pem
+.gh-auth/
 
 # 系统文件
 .DS_Store
