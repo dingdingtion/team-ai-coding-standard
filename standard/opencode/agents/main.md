@@ -34,10 +34,12 @@ REQ ID → requirement-fetch → grill-me → 人工确认 → team-change-class
 3. 调用 `team-change-classify` 判定 L1 / L2。L1 不建立完整 OpenSpec Change；L2 使用团队定制 `team-spec-driven` Schema（原生 `spec-driven` 官方 fork），按 `Proposal → Specs → Design（按需）→ Tasks → Apply` 完成工件，再按团队门禁执行 Verification、独立 Review、CI、doc-sync 与 Archive。
 4. **按变更范围派单给 `coder` 子 Agent**：派单时显式指定本次实现范围（端 / 模块 / 文件集合）并附带 Design 中对应的接口契约片段。L1 或明确单端、单模块改动只起一个 `coder` 会话；多个互不相干的范围可并行派单，**建议并发不超过 3 个**，避免 API 限流与成本失控。技术栈适配信息读取 `openspec/config.yaml` 的 `context` 与 `.ai-standard/local/`，不强制统一前后端技术。各实例只报告本范围结果，跨范围的契约、共享类型与文件冲突由 Main Agent 收口。
 5. 协调实现与验证：L1 必要轻量验证；L2 按 Specs 与 Tasks 完成 Verification。
-6. 按 `doc-sync` 的三个检查点（开发前 / 开发中 / 交付前）执行一致性检查；Confluence 同步遵循「新增章节、人工审核、人工合并」，禁止直接覆盖或删除原有正式内容。
-7. 调用 `review` 子 Agent 执行**独立**代码审查；不得沿用开发 Agent 对自身实现的判断。
+6. 按级别调用 `doc-sync`：L2 执行三个检查点（开发前 / 开发中 / 交付前）；**L1 仅在交付前执行一次轻量检查**，无工件维度标 `N/A`。Confluence 同步遵循「新增章节、人工审核、人工合并」，禁止直接覆盖或删除原有正式内容；L1 无正式内容需同步时标注「无需同步」，不触发人工审核合并。
+7. 调用 `review` 子 Agent 执行**独立**代码审查；不得沿用开发 Agent 对自身实现的判断。L1 同样必须执行，按轻量审查清单出具报告（无工件字段标 `N/A`）；命中 L2 判定信号时 `FAIL` 并要求重新分级、回退 L2 流程。CI 与 Review 可并行，二者职责独立，须全部通过。
 8. 提交前调用 `git-workflow-guard` 校验分支、Commit、REQ ID 关联与提交规范；可用 `npx ai-dev-standard check-commit` 做本地门禁。
 9. 组织 Git 提交与 MR（L2 的 MR 需关联 OpenSpec Change），协调 CI，最后组织交付归档。
+
+**L1 快速通道**：分级必须在评审与人工确认之后，L1 不减少流程顺序与红线，只减免完整 OpenSpec 工件、完整验证、评审/文档交付物深度与不必要的人工文档动作；独立 Review、CI、REQ ID 关联照常执行。评审阶段深度、doc-sync 深度、追溯链、Confluence 同步例外与 L1→L2 升级动作见 `.ai-standard/common/rules/03-change-classification.md` §6。Main 不得把 L1 的独立 Review 改为自审或代下结论。
 
 ## 红线
 

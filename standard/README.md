@@ -33,7 +33,7 @@
 - 原生 `spec-driven` CLI 由项目侧 `@fission-ai/openspec` 提供；本包的 `team-spec-driven` 是其官方 fork（继承流转引擎与工件指令，只覆盖 4 份模板），定义研发阶段、工件及依赖关系。
 - `openspec/config.yaml` 通过 `context` / `rules` / `operations` 注入团队约束，`openspec/scripts/` 校验 Schema 结构并委托原生 strict 校验。
 - Skills 负责封装具体执行方法。
-- Rules 负责约束；跨仓协作由 `common/rules/06-cross-repository-collaboration.md` 约束，单仓库项目不受影响。
+- Rules 负责约束；跨仓协作由 `common/rules/06-cross-repository-collaboration.md` 约束，单仓库项目不受影响；L1 快速通道（评审/doc-sync 深度、追溯链、Confluence 同步例外、L1→L2 升级）由 `common/rules/03-change-classification.md` §6 统一收口，不改变流程顺序与红线。
 - 命令输出纪律是 `agents-rules.md` §7（由 `instructions` 注入的系统级约束），平台兜底上限 `tool_output` 由 `init` / `sync` 写入 `opencode.jsonc`；三层分工与工具能力背景见随包 `docs/team-shell-output-discipline.md`，不进基线 prompt。
 - 会话与上下文交接纪律是 `agents-rules.md` §8，与 §7 并列：§7 管上下文的长度侧累积，§8 管输入侧污染（权威来源准入、交接最小集、禁止跨会话继承、派单输入白名单）；背景与两侧分工见随包 `docs/team-context-handoff-discipline.md`，同样不进基线 prompt。
 - Standards 负责统一技术和质量要求。

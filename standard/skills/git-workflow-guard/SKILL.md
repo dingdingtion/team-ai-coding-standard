@@ -34,7 +34,7 @@ description: 检查 Git 分支、Commit、REQ ID（或项目既有 User Story ID
 | Commit 信息格式 | 符合项目 `commitPattern`（在 `ai-standard.config.json` 配置） |
 | REQ ID 关联 | 提交信息中出现 `REQ-[0-9]{8}-[0-9]{3}` 或项目 `userStoryIdPattern` |
 | 变更关联 | 本次 diff 中的每处有交付意义的变更都能归属到同一 REQ ID |
-| 追溯链 | `REQ ID → Confluence → 决策 → OpenSpec Change → Commit → MR → CI → Archive` 记录完整 |
+| 追溯链 | 按 `level` 分支：L2 检查 `REQ ID → Confluence → 决策 → OpenSpec Change → Commit → MR → CI → Archive`；L1 检查 `REQ ID → Confluence → Commit → MR → CI`，不校验 OpenSpec Change 与 Archive |
 | MR 描述 | L2 关联 OpenSpec Change，包含主要修改、验证结果、风险说明 |
 | 跨仓提交边界 | 各仓库根目录分别执行 Commit / MR，父目录不作为提交边界；单仓库项目跳过该项 |
 | 跨仓 MR 信息 | 对端仓库与 MR 链接、契约版本、发布顺序与回滚说明齐全 |
@@ -78,6 +78,10 @@ mrChecklist:
 - 不修改业务规则、不创建 REQ ID 替代品；项目既有 User Story ID 优先沿用。
 - 不代替 `doc-sync` 的文档一致性检查，也不代替 Review Agent / CI 门禁。
 - 发现未关联需求的变更时输出 `FAIL` 并要求补充关联，不自动补写 REQ ID 提交。
+
+## L1 口径
+
+L1 与 L2 在本 Skill 的检查项相同（分支、提交规范、REQ ID 关联、MR 描述、归档边界等），仅两处按 `level` 区分：MR 描述的 `openspecChange` 与追溯链完整性。L1 无 OpenSpec Change、无 Archive，不得因此判 `FAIL`；`归档边界` 项对 L1 标记 `N/A`。
 
 ## 协作
 

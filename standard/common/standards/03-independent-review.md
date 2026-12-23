@@ -18,6 +18,9 @@ Code Review 必须由**独立 Review Agent** 执行。Review Agent 不应直接�
 - 是否存在不必要的代码修改。
 - 测试是否覆盖关键场景。
 
+**L1 轻量审查清单**（保留独立性与结论口径，只精简检查深度）：是否超出 `coder` 派单范围或存在不必要的代码修改、是否擅自修改业务规则、是否存在接口和数据结构不一致、必要轻量验证是否完成、REQ ID 关联是否完整。
+
+**分级正确性兜底**：L1 审查命中 `rules/03-change-classification.md` §3 任一 L2 判定信号（业务规则、接口、数据库、权限、架构、状态流转、跨模块改造）时，输出 `FAIL` 并要求 Main Agent 重新分级、回退到 L2 流程；不得以「L1 轻量」为由放行。独立 Review 是唯一在代码完成后复核「本次是否仍为 L1」的关口，**不得改为 `coder` 自审、Main Agent 代下结论或按比例抽样跳过**。
 ## 3. 结论与处理
 
 | 结果 | 含义 | 处理 |
@@ -39,4 +42,4 @@ CI 和 Review Agent 可以并行执行，二者职责独立：
 
 ## 5. 输出内容
 
-审查报告至少包含：审查范围、REQ ID、Confluence 版本、OpenSpec Change、发现问题（含严重级别与影响范围）、测试覆盖评估、处理建议与最终结论。结论口径见 §3，须置于报告末尾；报告由 Review Agent 在子会话最后一条回复中单次完整输出（唯一出口），由 Main Agent 收录落盘，回传契约见规范 §8.4 与 `.opencode/agents/review.md`。
+审查报告至少包含：审查范围、REQ ID、Confluence 版本、OpenSpec Change（L1 标 `N/A`）、发现问题（含严重级别与影响范围）、测试覆盖评估、处理建议与最终结论。L1 按上述轻量审查清单出具报告，无 OpenSpec 工件、无完整 Specs 场景时相关字段标 `N/A`，不得因字段缺失判为报告不完整或 `BLOCKED`。结论口径见 §3，须置于报告末尾；报告由 Review Agent 在子会话最后一条回复中单次完整输出（唯一出口），由 Main Agent 收录落盘，回传契约见规范 §8.4 与 `.opencode/agents/review.md`。

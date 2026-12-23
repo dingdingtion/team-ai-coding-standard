@@ -24,7 +24,10 @@ Proposal 是否准确描述需求来源和变更范围；Specs 是否覆盖 Prop
 实际实现是否符合 Design；模块职责是否发生变化；类、方法和配置说明是否有效；实际依赖、框架和组件是否与文档一致；环境变量和部署方式是否发生变化；是否存在代码已修改但技术文档未更新；是否存在文档描述功能已实现但代码未实现。
 
 ### 2.6 需求追溯一致性
-检查链路：`REQ ID → Confluence → Grill-me 决策 → OpenSpec Change → Commit → MR → CI → Archive`，主要检查需求关联、文档版本、决策依据、代码变更和归档记录是否完整。
+按变更级别检查链路，主要检查需求关联、文档版本、决策依据、代码变更和归档记录是否完整：
+
+- L2：`REQ ID → Confluence → Grill-me 决策 → OpenSpec Change → Commit → MR → CI → Archive`
+- L1：`REQ ID → Confluence → Commit → MR → CI`（不校验 OpenSpec Change 与 Archive 环节）
 
 ## 3. 三个关键检查点
 
@@ -34,7 +37,9 @@ Proposal 是否准确描述需求来源和变更范围；Specs 是否覆盖 Prop
 | 开发中：实现与契约检查 | 代码是否符合 Specs；接口、数据结构和 Design；识别实现偏差；技术方案变化时判断是否需要更新 Design/Specs/Tasks；需求变化时重新评估影响 |
 | 交付前：最终一致性检查 | 最终代码与 OpenSpec、接口契约和技术文档；检查 Confluence 正式需求是否需要同步；生成最终一致性报告；完成必要的人工文档合并后再归档 |
 
-Confluence 正式需求在开发过程中发生版本变化时，也必须触发重新检查。
+**L1 只在 `pre-delivery` 执行一次轻量检查**，不执行开发前 / 开发中两个检查点；L2 按上表执行三个检查点。Confluence 正式需求在开发过程中发生版本变化时，也必须触发重新检查。
+
+L1 的轻量检查范围：REQ 关联、Confluence 版本、修改范围内的代码与需求一致性、交付前检查，涉及接口与数据契约时按实际影响检查。六大维度中依赖 Specs / Design / Tasks 的部分（§2.2 的 Specs 场景与 §2.3 OpenSpec 工件一致性）在 L1 无工件时标记 `N/A`，**不得判 `FAIL` 或要求补建工件**。
 
 ## 4. 差异处理规则
 
@@ -72,6 +77,8 @@ Confluence 正式需求在开发过程中发生版本变化时，也必须触发
 6. 人工完成合并后，记录合并人、合并时间和处理结果。
 7. 合并前重新获取 Confluence 最新版本，检查版本变化；存在冲突时暂停合并，由人工处理。
 
+**L1 按需豁免**：L1 不改变业务规则，通常无 Confluence 正式内容需要同步；确无同步需要时在一致性报告中标注「无需同步」即可，不触发上述「新增章节、人工审核、人工合并」。存在实际差异时仍按本机制执行，不得由 AI 自动合并。
+
 **核心原则：AI 负责发现差异和准备同步内容，人工负责审核及正式合并。**
 
 ## 6. 报告与结论
@@ -86,4 +93,6 @@ Confluence 正式需求在开发过程中发生版本变化时，也必须触发
 
 ## 7. L1 / L2 检查深度
 
-见 `common/rules/03-change-classification.md` §5。L1 不得为了执行 doc-sync 而额外创建完整 OpenSpec 工件。
+见 `common/rules/03-change-classification.md` §5 与 §6，以及 `common/skills/doc-sync/SKILL.md` 的「L1/L2 检查深度」。L1 不得为了执行 doc-sync 而额外创建完整 OpenSpec 工件；检查点、维度与 Confluence 人工同步的 L1 例外统一按 §6.2、§6.5 执行。
+
+`conclusion = FAIL` 时暂停交付并返回对应阶段；L1 缺少 OpenSpec 工件本身不得作为 `FAIL` 依据。

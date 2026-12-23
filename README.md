@@ -3,7 +3,7 @@
 把《团队 AI 研发规范 V1.2》落地为**可通过 npm 包分发和安装的公共团队规范**。业务项目 `npm install` 后执行一条命令，即可获得 `AGENTS.md` 红线摘要（区块外可放项目自有内容）、由 OpenCode `instructions` 自动加载的完整规范正文、5 个团队 Skill、通用规则/技术标准、基于 OpenSpec 官方 fork 的 `team-spec-driven` 定制 Schema（4 份团队扩展工件模板）与校验脚本，以及接入完整性校验与 Git 门禁。
 
 ```text
-规范文档 V1.2  ──实现──▶  @team/ai-dev-standard@2.6.0  ──安装──▶  业务项目
+规范文档 V1.2  ──实现──▶  @team/ai-dev-standard@2.7.0  ──安装──▶  业务项目
                             (公共基线 + CLI)                    (.ai-standard/ + AGENTS.md)
 ```
 
@@ -58,7 +58,7 @@ ai-dev-standard/
 
 ```bash
 # 1. 安装（建议锁定版本，或在内部 registry 发布）
-npm install -D @team/ai-dev-standard@2.6.0
+npm install -D @team/ai-dev-standard@2.7.0
 
 # 2. 首次接入：把规范装进项目
 npx ai-dev-standard init
@@ -155,6 +155,8 @@ OpenSpec 2.x 要求 **Node.js ≥ 22.20.0**，本包 `engines` 同步提高到�
 ## 6. OpenSpec 工件契约
 
 L2 变更统一使用团队定制 `team-spec-driven`（原生 `spec-driven` 的官方 fork）：`Proposal → Specs → Design（按需）→ Tasks → Apply`。Verification、独立 Review、CI 与 doc-sync 属于团队交付门禁，在原生工件链之后由 `AGENTS.md` 与公共规则约束；Archive 在门禁全部通过后执行。
+
+**L1 快速通道**（2.7.0）：L1 不建完整 OpenSpec Change、不执行 Archive；分级仍在评审与人工确认之后，独立 Review、CI 与 REQ ID 关联照常执行。评审/doc-sync 深度、追溯链、Confluence 同步例外与 L1→L2 升级动作统一收口在 `standard/common/rules/03-change-classification.md` §6，不改变流程顺序、红线与 `check` 项。
 
 团队强制约束不写进定制 Schema 的流转定义，而是写入项目级 `openspec/config.yaml` 的 `context`（全局背景）、`rules`（按原生 artifact id：`proposal` / `specs` / `design` / `tasks`）与 `operations.apply|archive.guidance`，由原生 CLI 注入工件指令。
 
@@ -260,7 +262,7 @@ npx ai-dev-standard check --project <旧项目>
 ## 10. 本地验证
 
 ```bash
-npm test            # 17 个端到端用例：init/check/status/sync/check-commit/hooks/check-schema/agents/Skill 注册/规范指令/工具输出上限/会话交接纪律/MCP 与依赖/CLI 安装预检/升级迁移/定制 Schema/发布包边界
+npm test            # 19 个端到端用例：init/check/status/sync/check-commit/hooks/check-schema/agents/Skill 注册/规范指令/工具输出上限/会话交接纪律/MCP 与依赖/CLI 安装预检/升级迁移/定制 Schema/L1 快速通道口径/发布包边界
 npm run pack:check  # 确认 npm 包分发文件
 ```
 

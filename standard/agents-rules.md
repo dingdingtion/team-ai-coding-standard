@@ -58,10 +58,12 @@
 1. 用户提供 **REQ ID** → 调用 `requirement-fetch` 通过 Confluence MCP 获取正式需求（不需要人工提供 URL）。
 2. 调用 `grill-me` 完成需求评审，输出**需求评审报告**与**需求决策记录**，决策沉淀到原 Confluence REQ 文档的「需求评审与决策记录」章节（5.1 评审结论 / 5.2 已确认决策 / 5.3 未确认事项 / 5.4 需求范围调整）。
 3. **人工确认**评审结论后，调用 `team-change-classify` 判定 L1 / L2。
-4. L1：必要的需求确认 → 代码实现 → 轻量验证 → 轻量 `doc-sync` → 独立 Review → Git Commit/MR → CI → 交付。
+4. L1：必要的需求确认 → 代码实现 → 轻量验证 → 交付前一次轻量 `doc-sync` → 独立 Review → Git Commit/MR → CI → 交付（不建完整 OpenSpec Change、不执行 Archive）。
 5. L2：OpenSpec `Proposal → Specs → Design（按需）→ Tasks → Apply → Verification → Archive`，并完成 Verification、完整 `doc-sync`、独立 Review、CI、人工文档合并后才可归档交付。
 6. 提交前调用 `git-workflow-guard` 校验分支、Commit、REQ ID 关联及提交规范。
-7. 全流程按阶段调用 `doc-sync`（开发前 / 开发中 / 交付前三个检查点）。
+7. 按级别调用 `doc-sync`：L2 执行开发前 / 开发中 / 交付前三个检查点；L1 仅在交付前执行一次轻量检查。
+
+**L1 快速通道**：L1 不减少流程顺序与红线，只减免完整 OpenSpec 工件、完整验证、评审/文档交付物深度与不必要的人工文档动作；独立 Review 与 CI 必须保留且可并行，L1 审查命中 L2 判定信号时 `FAIL` 并重新分级。评审阶段深度、doc-sync 深度、追溯链、Confluence 同步例外与 L1→L2 升级动作统一见 `.ai-standard/common/rules/03-change-classification.md` §6。
 
 **流程回退**：无法获取正式需求 → 阻塞；需求规则不明确 → 返回 `grill-me`；决策未确认 → 暂停分级与实施；范围扩大 → 重新分级；Specs 遗漏 → 返回规格阶段；技术方案不合理 → 返回 Design；测试/Review/CI 失败 → 返回对应阶段；文档冲突 → 暂停同步，人工确认。
 
@@ -87,7 +89,7 @@
 3. Review Agent 输出 `PASS`；`FAIL` 必须修复，`NEEDS_HUMAN_REVIEW` 涉及业务规则/架构/重要技术决策时必须人工确认。
 4. CI 质量门禁通过（CI 与 Review Agent 可并行，职责独立，须全部通过）。
 5. `doc-sync` 一致性检查完成并给出结论。
-6. 必要的 Confluence 文档同步已提交人工审核（新增章节、人工审核、人工合并）。
+6. 必要的 Confluence 文档同步已提交人工审核（新增章节、人工审核、人工合并）；**L1 按需**，无正式内容需同步时标注「无需同步」即可。
 7. Git Commit 与 MR 记录完整，MR 关联需求来源与 OpenSpec Change（L2）；跨仓需求还需两端 MR 交叉引用且契约版本一致，整体完成以两端均 `PASS` 为准。
 8. L2 在满足以上条件后执行 OpenSpec Archive。
 

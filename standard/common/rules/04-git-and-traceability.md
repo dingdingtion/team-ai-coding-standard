@@ -18,10 +18,11 @@
 ## 2. 追溯链路
 
 ```text
-REQ ID → Confluence → Grill-me 决策 → OpenSpec Change → Commit → MR → CI → Archive
+L2：REQ ID → Confluence → Grill-me 决策 → OpenSpec Change → Commit → MR → CI → Archive
+L1：REQ ID → Confluence → Commit → MR → CI
 ```
 
-`doc-sync` 的需求追溯一致性检查覆盖该链路，主要检查需求关联、文档版本、决策依据、代码变更和归档记录是否完整。
+`doc-sync` 的需求追溯一致性检查按 `level` 分支覆盖对应链路，主要检查需求关联、文档版本、决策依据、代码变更和归档记录是否完整。L1 不校验 OpenSpec Change 与 Archive 环节，也不得因缺少这些环节被判为追溯链不完整。完整深度口径见 `03-change-classification.md` §6.3。
 
 ## 3. 本地门禁
 

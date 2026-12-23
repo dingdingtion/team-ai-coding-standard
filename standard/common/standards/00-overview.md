@@ -14,7 +14,7 @@
 | `01-code-implementation.md` | 研发实施 | 遵循既有架构，控制修改范围，不引入未经确认的规则 |
 | `02-verification.md` | 验证 | 与变更范围匹配的验证；L2 按 Specs/Tasks 完成 Verification |
 | `03-independent-review.md` | 独立 Review | 独立 Review Agent，输出 PASS/FAIL/NEEDS_HUMAN_REVIEW |
-| `04-doc-sync.md` | 全流程 3 个检查点 | 六大维度一致性检查，新增章节 + 人工审核 + 人工合并 |
+| `04-doc-sync.md` | L2 全流程 3 个检查点 / L1 仅交付前 1 次 | 六大维度一致性检查（L1 无工件维度标 `N/A`），新增章节 + 人工审核 + 人工合并（L1 按需） |
 | `05-openspec-artifacts.md` | L2 规格阶段 | Proposal/Specs/Design/Tasks 契约与执行顺序 |
 
 ## 工具体系中的质量分工

@@ -1,5 +1,18 @@
 # Changelog
 
+## 2.7.0
+
+给 L1 补一套统一的「快速通道」减免口径，消除各 Skill / 标准对 L1 反向要求完整工件、三检查点 doc-sync、完整追溯链与人工文档合并的冲突；**不改流程顺序、不动红线、不新增阶段/工件/门禁/`check` 项**。
+
+- **问题**：L1 名义上只减掉 OpenSpec 五件套，后续关口与 L2 几乎相同，且口径互相打架——`04-doc-sync.md` 与 `doc-sync` Skill 把「六大维度 + 三个检查点」定为全局强制，L1 无工件时维度 2/3 空跑；`git-workflow-guard` 与 `04-git-and-traceability.md` 把含 `OpenSpec Change` / `Archive` 的追溯链列为「记录完整」条件，L1 天然不满足却无例外；`team-change-classify` 输出契约只有 L2 形态样例（`openspec.required: true` + 六件 artifacts），容易反向引导；`05-quality-gates.md` §1 第 6 条与 `04-doc-sync.md` §5 让 L1 也必须走一次「新增章节、人工审核、人工合并」；L1→L2 升级只有「范围扩大必须重新评估」，缺具体动作。
+- **规范正文**：`standard/common/rules/03-change-classification.md` 新增 **§6 L1 快速通道**，6 个小节统一收口：§6.1 评审阶段深度（逐维信号识别与人工确认不省，只减报告/决策记录/多轮交互，改轻量确认记录）；§6.2 doc-sync 仅 `pre-delivery` 一次轻量检查、无工件维度标 `N/A`；§6.3 追溯链拆 L1 / L2 两条；§6.4 独立 Review 与 CI 必须保留 + L1 轻量审查清单 + 命中 L2 信号即 `FAIL` 重新分级；§6.5 Confluence 人工同步按需、门禁口径；§6.6 L1→L2 升级四步；§6.7 禁止事项（不补工件、不自审/抽样跳过 Review、不把分级前移、不新增 L0/L3）。`02-decision-and-review.md` 新增 §6 评审阶段深度表；`04-git-and-traceability.md` §2、`05-quality-gates.md` §1 与 §4、`04-doc-sync.md` §2.6/§3/§5/§7、`03-independent-review.md` §2/§5 同步 L1 口径。
+- **Skill 与 Agent 口径**：`team-change-classify` 输出契约补 `fastTrack` / `waivers` 与 **L1 输出样例**（`openspec.artifacts` 恒空）；`doc-sync` 加检查点/维度/追溯链/同步例外表；`git-workflow-guard` 检查项按 `level` 分支并加「L1 口径」节；`grill-me` §5/§6 补轻量确认记录例外（不动 §1.5 结束条件、§4 人工确认、§8 协作顺序）；`agents-rules.md` §3.4/§3.7/§5.6、`main.md` 第 6/7 条与快速通道段、`review.md` 检查项与输出段、`AGENTS.md` 摘要、`INDEX.md` / `skills/INDEX.md` / `standard/README.md` 同步。
+- **口径边界**：分级仍在 `requirement-fetch → grill-me → 人工确认` 之后；REQ ID、独立 Review、CI 红线不变，CI 与 Review 仍可并行且须全部通过。不新增阶段/工件/门禁/`check` 项，新装项目仍是 **16 PASS / 0 FAIL**；基线 29 文件 + 8 个外部文件不变，`opencode.jsonc` 配置不变，npm 包仍是 58 文件。L1 减免的是工件、检查深度与不必要的人工文档动作，不是环节顺序。
+- **随包文档**：三篇 `docs/` 配套版本与测试数同步到 2.7.0；`README.md` §6 补 L1 快速通道说明，§10 测试数同步；均不新增随包文件。
+- **版本同步**：`package.json` / `standard/openspec/openspec-version` / `examples/business-project/ai-standard.config.json` 与两处安装命令升到 2.7.0。
+- **测试**：新增 1 个用例（§6 快速通道 / 分级顺序不变 / doc-sync 与追溯链 L1 例外 / L1 输出契约 / Review 与 CI 保留 / 门禁按需 / check 仍 16 PASS），`npm test` 19/19 通过；`npm run pack:check` 58 文件。
+- **升级注意**：`npm install -D @team/ai-dev-standard@2.7.0 && npx ai-dev-standard sync && npx ai-dev-standard check`。`sync` 会更新本次涉及的基线正文、Skill、Agent 定义与 `AGENTS.md` 托管区块摘要；无新增落盘基线文件，项目自定义内容与区块外内容不受影响。
+
 ## 2.6.0
 
 补齐「子会话结论怎么回传」的契约，消除「review 会话已结束但回传内容为空」的编排断点；不新增阶段、工件、门禁与 `check` 项。

@@ -30,9 +30,10 @@
 ## 强制链路
 
 ```text
-REQ ID → Confluence → Grill-me 决策 → OpenSpec Change → Commit → MR → CI → Archive
+L2：REQ ID → Confluence → Grill-me 决策 → OpenSpec Change → Commit → MR → CI → Archive
+L1：REQ ID → Confluence → Commit → MR → CI
 ```
 
-所有代码变更必须关联 REQ ID；链路每一环都应留下可追溯记录。
+所有代码变更必须关联 REQ ID；链路每一环都应留下可追溯记录。L1 不校验 OpenSpec Change 与 Archive 环节；分级必须在评审与人工确认之后，L1 快速通道的减免口径见 `common/rules/03-change-classification.md` §6。
 
 涉及两个及以上独立 Git 仓库的变更，按 `common/rules/06-cross-repository-collaboration.md` 分别提交、分别开 MR；单仓库项目不变。

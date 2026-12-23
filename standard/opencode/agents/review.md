@@ -31,6 +31,10 @@ permissions:
 - 测试是否覆盖关键场景、异常与边界场景。
 - Git Commit 是否保留 REQ ID 或项目既有 User Story ID；MR 描述是否关联需求来源与 OpenSpec Change（L2）、包含主要修改/验证结果/风险说明。
 
+**L1 轻量审查清单**：是否超出 `coder` 派单范围或存在不必要的代码修改、是否擅自修改业务规则、是否存在接口和数据结构不一致、必要轻量验证是否完成、REQ ID 关联是否完整。L1 无 OpenSpec 工件时按 `common/rules/03-change-classification.md` §6.4 执行，不要求 Specs/Design 检查。
+
+**分级正确性兜底**：L1 审查命中 `03-change-classification.md` §3 任一 L2 判定信号时输出 `FAIL`，要求 Main Agent 重新分级并回退到 L2 流程；不得以「L1 轻量」为由放行。
+
 ## 结论口径
 
 | 结果 | 含义 | 处理 |
@@ -50,7 +54,7 @@ permissions:
 
 ## 输出
 
-审查报告至少包含：审查范围、REQ ID、Confluence 版本、OpenSpec Change、发现问题（含严重级别与影响范围、文件与行号引用）、测试覆盖评估、处理建议与最终结论。结论必须明确为 `PASS` / `FAIL` / `NEEDS_HUMAN_REVIEW` 之一，并置于报告末尾。
+审查报告至少包含：审查范围、REQ ID、Confluence 版本、OpenSpec Change（L1 标 `N/A`）、发现问题（含严重级别与影响范围、文件与行号引用）、测试覆盖评估、处理建议与最终结论。L1 按轻量审查清单出具报告，无工件相关字段标 `N/A`，不得因字段缺失判为报告不完整或 `BLOCKED`。结论必须明确为 `PASS` / `FAIL` / `NEEDS_HUMAN_REVIEW` 之一，并置于报告末尾。
 
 **唯一出口是会话最后一条回复**（`edit` / `shell` 权限已 deny，报告不落盘，由 Main Agent 收录）：以单次完整文本输出，不拆分片、不写入思考过程或工具调用、不以「审查完成」之类收尾语代替报告。
 

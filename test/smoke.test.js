@@ -619,3 +619,53 @@ test('npm 发布包不携带工作区内部目录', () => {
     assert.ok(!p.startsWith('examples/'), '发布包不应包含示例工程：' + p);
   }
 });
+
+test('L1 快速通道口径随基线落盘、分级顺序与红线不变且不新增 check 项', () => {
+  const dir = project();
+  try {
+    assert.equal(cli(['init', '--project', dir]).status, 0);
+    const read = (rel) => fs.readFileSync(path.join(dir, rel), 'utf8');
+
+    // §6 统一收口：评审深度 / doc-sync / 追溯链 / Review / 门禁 / 升级动作 / 禁止事项
+    const cls = read('.ai-standard/common/rules/03-change-classification.md');
+    assert.match(cls, /## 6\. L1 快速通道/);
+    for (const h of ['6.1 评审阶段深度', '6.2 doc-sync 深度', '6.3 追溯链', '6.4 独立 Review 与 CI', '6.5 Confluence 同步与交付门禁', '6.6 L1 → L2 升级动作', '6.7 禁止事项']) {
+      assert.ok(cls.includes('### ' + h), '缺少小节：' + h);
+    }
+    assert.match(cls, /L1 不减少流程顺序与强制红线/);
+    assert.match(cls, /逐维信号识别与评审维度重合|分级仍必须在评审与人工确认之后进行/);
+    assert.match(cls, /把分级前移到评审与人工确认之前/);
+    assert.match(cls, /L1 → L2 升级动作/);
+
+    // 分级仍在评审与人工确认之后（顺序不变）
+    const classify = read('.ai-standard/skills/team-change-classify/SKILL.md');
+    assert.match(classify, /前置条件：决策未确认时必须\*\*暂停分级\*\*/);
+    assert.match(classify, /L1 输出样例/);
+    assert.match(classify, /fastTrack: true/);
+    assert.match(classify, /artifacts: \[\]/);
+    assert.match(classify, /waivers:/);
+    assert.match(read('.ai-standard/common/rules/02-decision-and-review.md'), /## 6\. 评审阶段 L1 \/ L2 深度/);
+    assert.match(read('.ai-standard/skills/grill-me/SKILL.md'), /L1 深度/);
+
+    // doc-sync 只交付前一次、无工件维度 N/A、追溯链按级别分支
+    assert.match(read('.ai-standard/skills/doc-sync/SKILL.md'), /L1 只在 `pre-delivery` 执行一次轻量检查/);
+    assert.match(read('.ai-standard/common/standards/04-doc-sync.md'), /N\/A/);
+    assert.match(read('.ai-standard/common/rules/04-git-and-traceability.md'), /L1：REQ ID → Confluence → Commit → MR → CI/);
+    assert.match(read('.ai-standard/skills/git-workflow-guard/SKILL.md'), /## L1 口径/);
+
+    // 独立 Review 与 CI 必须保留，且承担分级正确性兜底
+    assert.match(read('.ai-standard/common/standards/03-independent-review.md'), /L1 轻量审查清单/);
+    assert.match(read('.ai-standard/common/standards/03-independent-review.md'), /分级正确性兜底/);
+    assert.match(read('.opencode/agents/review.md'), /分级正确性兜底/);
+    assert.match(read('.ai-standard/common/rules/05-quality-gates.md'), /L1 按需/);
+    assert.match(read('AGENTS.md'), /分级必须在评审与人工确认之后/);
+    assert.match(read('.ai-standard/agents-rules.md'), /L1 快速通道/);
+
+    // 不新增阶段/工件/门禁/check 项，仍是 16 PASS / 0 FAIL
+    const checked = JSON.parse(cli(['check', '--project', dir, '--json']).stdout);
+    assert.equal(checked.summary.pass, 16);
+    assert.equal(checked.summary.fail, 0);
+    assert.equal(checked.summary.warn, 0);
+    assert.equal(JSON.parse(read('ai-standard.config.json')).version, require('../package.json').version);
+  } finally { rmrf(dir); }
+});

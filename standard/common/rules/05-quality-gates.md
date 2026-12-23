@@ -11,10 +11,12 @@
 3. Review Agent 审查通过。
 4. CI 质量门禁通过。
 5. `doc-sync` 一致性检查完成。
-6. 必要的 Confluence 文档同步已经提交人工审核。
+6. 必要的 Confluence 文档同步已经提交人工审核（**L1 按需**：无正式内容需同步时标注「无需同步」即可）。
 7. Git Commit 和 MR 记录完整。
 
-L2 在满足交付条件后执行 OpenSpec Archive。
+L2 在满足交付条件后执行 OpenSpec Archive；L1 不执行 Archive。
+
+**L1 门禁口径**：上列 7 条对本流程统一适用，但 L1 的有效动作只有必要轻量验证、Review Agent `PASS`、CI 通过、交付前一次轻量 `doc-sync` 与可追溯 Git 提交；REVIEW 与 CI 必须保留且可并行，不得改为 `coder` 自审、Main 代下结论或抽样跳过。L1 的 doc-sync 深度、追溯链与 Confluence 同步例外见 `03-change-classification.md` §6.2、§6.3、§6.5。
 
 跨仓变更按 `06-cross-repository-collaboration.md` 执行：每个仓库各自完成上述门禁，整体交付以两端均 `PASS` 为准；单仓库项目不受影响。
 

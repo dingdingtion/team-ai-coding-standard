@@ -28,8 +28,10 @@ Skill 用于封装团队统一的研发方法、操作流程和专业能力；�
 
 ```text
 requirement-fetch → grill-me → 人工确认 → team-change-classify
-   → [L1/L2 实施] → doc-sync（3 个检查点） → git-workflow-guard（提交前）
+   → [L1/L2 实施] → doc-sync（L2 三个检查点 / L1 仅交付前一次） → git-workflow-guard（提交前）
 ```
+
+分级必须在评审与人工确认之后；L1 快速通道的减免口径见 `common/rules/03-change-classification.md` §6。
 
 ## 职责边界
 
