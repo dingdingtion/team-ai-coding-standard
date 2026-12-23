@@ -1,5 +1,18 @@
 # Changelog
 
+## 2.4.0
+
+把「命令输出纪律」写进完整规范正文，并用 `opencode.jsonc` 的 `tool_output` 补上平台兜底上限；三层共识中「把规矩写进规范而不是靠自觉」这一层由既有 `instructions` 注入机制承接。
+
+- **问题**：AI 用命令行「看世界」必然产生大量 shell 输出，不是故障；但会话数据呈现「早、碎、反复裸跑」——早期就灌入大输出、命令碎片化、同一命令反复重跑而不复用落盘日志，放大了上下文消耗。这不能靠模型自觉解决，OpenCode 也没有 Claude Code 官方 PreToolUse hook 的等价内置机制来自动改写测试命令。
+- **规范正文**：`standard/agents-rules.md` 新增 §7 命令输出纪律（强制），§1 红线补一条指针。要求长输出命令先落盘再切片（`> "$LOG" 2>&1; echo "exit $?"` + 关键字定位 + 头尾切片）、一次运行多次查看不得重跑；禁止裸跑全量测试 / `cat` 大文件 / 全仓 `grep -r`，先用 `--stat` / `-l` / 精确路径收窄范围。明确 §5 交付门禁要求的完整测试仍须执行，只是输出同样落盘切片，约束的是「怎么看输出」而非「少跑测试」。`standard/AGENTS.md` 摘要同步加一行兜底。
+- **平台兜底**：`lib/opencode.js` 新增 `TOOL_OUTPUT_LIMITS`（`tool_output.max_lines: 1200` / `max_bytes: 40960`；OpenCode 默认约 2000 行 / 51200 字节）与 `appendToolOutput` / `ensureToolOutput`；`init` 创建配置时写入、`sync` 对已有配置追加，项目自定义 `tool_output` 时尊重项目值不覆盖；`configStatus` 增加 `toolOutputConfigured`。
+- **校验加固**：`check` 新增「OpenCode 工具输出上限」项，缺失配置判 FAIL、`sync` 可补齐。新装项目期望从 15 PASS 变为 **16 PASS / 0 FAIL**。
+- **口径边界**：命令输出纪律靠 `instructions` 注入生效，`check` 只校验注入链路与兜底配置存在，**不逐条检测模型是否裸跑**；`tool_output` 仅安全网，不替代 §7。三层共识、Claude Code hook 对比、数据结论与核对日期写入随包 `docs/team-shell-output-discipline.md`，不进基线 prompt（沿用 2.1.0「运行时机制描述不写进基线」惯例）。
+- **版本同步**：`package.json` / `standard/openspec/openspec-version` / `examples/business-project/ai-standard.config.json` 与两处安装命令升到 2.4.0；README（目录树 / 命令表 / 项目级适配表 / check 口径 / §9 边界 / §10）、`.ai-standard/README.md`（基线）、培训文档配套版本与 PASS 数同步。基线 29 文件 + 8 个外部文件不变，随包 `docs/` 新增 1 份文档。
+- **测试**：新增 1 个用例（tool_output 兜底上限由 init/sync 维护并被 check 保护），`npm test` 16/16 通过；`npm run pack:check` 通过。
+- **升级注意**：`npm install -D @team/ai-dev-standard@2.4.0 && npx ai-dev-standard sync && npx ai-dev-standard check`。`sync` 会更新 `.ai-standard/agents-rules.md`、`.ai-standard/README.md` 等基线文件、刷新 `AGENTS.md` 托管区块摘要，并给已有 `opencode.jsonc` 补上 `tool_output`；项目自定义的 `tool_output` 值保留，区块外的项目内容不受影响。
+
 ## 2.3.1
 
 `init` 安装前先预检 OpenSpec CLI，已装即跳过 `npm install`，避免业务项目产生不必要的 `node_modules`。

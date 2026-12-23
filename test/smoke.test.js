@@ -70,11 +70,15 @@ test('init 安装完整基线并保留项目原有 AGENTS.md 内容', () => {
     assert.ok(agents.includes('使用 pnpm。'), '项目原有内容必须保留');
     assert.match(agents, /AI 行为约束 · 摘要/);
     assert.match(agents, /\.ai-standard\/agents-rules\.md/, '摘要必须指向自动加载的完整规范');
+    assert.match(agents, /长输出命令先落盘再切片/, '摘要必须包含命令输出纪律红线');
     assert.doesNotMatch(agents, /^## 3\. 统一研发流程$/m, '完整流程正文不得进入项目根 AGENTS.md');
 
     const rules = fs.readFileSync(path.join(dir, '.ai-standard', 'agents-rules.md'), 'utf8');
     assert.match(rules, /^## 3\. 统一研发流程$/m);
     assert.match(rules, /^## 5\. 交付门禁（缺一不可）$/m);
+    assert.match(rules, /^## 7\. 命令输出纪律（强制）$/m);
+    assert.match(rules, /不得裸跑长输出命令而不落盘切片/);
+    assert.match(rules, /完整测试仍须执行/);
     assert.match(rules, /代码实现与 Code Review 必须分离/);
 
     const cfg = JSON.parse(fs.readFileSync(path.join(dir, 'ai-standard.config.json'), 'utf8'));
@@ -111,6 +115,7 @@ test('init 安装完整基线并保留项目原有 AGENTS.md 内容', () => {
     assert.match(ocText, /"default_agent": "main"/);
     assert.match(ocText, /"skills"\s*:\s*\[\s*"\.\/\.ai-standard\/skills"\s*\]/);
     assert.match(ocText, /"instructions"\s*:\s*\[\s*"\.\/\.ai-standard\/agents-rules\.md"\s*\]/);
+    assert.match(ocText, /"tool_output"\s*:\s*\{[\s\S]*?"max_lines": 1200[\s\S]*?"max_bytes": 40960/);
     assert.match(ocText, /"atlassian"\s*:\s*\{[\s\S]*?"url": "https:\/\/mcp\.atlassian\.com\/v2\/mcp"/);
     const bizPkg = JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf8'));
     assert.equal(bizPkg.devDependencies['@fission-ai/openspec'], '2.4.1');
@@ -302,6 +307,35 @@ test('团队规范正文通过 opencode.jsonc 的 instructions 自动加载并�
   } finally { rmrf(dir); }
 });
 
+test('tool_output 兜底上限由 init/sync 维护并被 check 保护', () => {
+  const dir = project();
+  try {
+    assert.equal(cli(['init', '--project', dir]).status, 0);
+    const ocFile = path.join(dir, 'opencode.jsonc');
+    const oc = JSON.parse(fs.readFileSync(ocFile, 'utf8'));
+    assert.deepEqual(oc.tool_output, { max_lines: 1200, max_bytes: 40960 });
+    assert.equal(cli(['check', '--project', dir]).status, 0);
+
+    // 项目自定义的上限必须保留，不被 sync 覆盖；check 只校验存在性
+    oc.tool_output = { max_lines: 500, max_bytes: 20000 };
+    fs.writeFileSync(ocFile, JSON.stringify(oc, null, 2) + '\n');
+    assert.equal(cli(['sync', '--project', dir, '--force']).status, 0);
+    assert.deepEqual(JSON.parse(fs.readFileSync(ocFile, 'utf8')).tool_output, { max_lines: 500, max_bytes: 20000 });
+    assert.equal(cli(['check', '--project', dir]).status, 0);
+
+    // 删掉兜底配置后 check FAIL，sync 可补齐
+    const cfg = JSON.parse(fs.readFileSync(ocFile, 'utf8'));
+    delete cfg.tool_output;
+    fs.writeFileSync(ocFile, JSON.stringify(cfg, null, 2) + '\n');
+    const bad = cli(['check', '--project', dir]);
+    assert.equal(bad.status, 1);
+    assert.match(bad.stdout, /OpenCode 工具输出上限/);
+    assert.equal(cli(['sync', '--project', dir, '--force']).status, 0);
+    assert.deepEqual(JSON.parse(fs.readFileSync(ocFile, 'utf8')).tool_output, { max_lines: 1200, max_bytes: 40960 });
+    assert.equal(cli(['check', '--project', dir]).status, 0);
+  } finally { rmrf(dir); }
+});
+
 test('Confluence MCP 与 OpenSpec 依赖受 check 保护且保留项目已有 MCP 配置', () => {
   const dir = project();
   try {
@@ -357,7 +391,7 @@ test('init 检测到已安装 openspec CLI 时跳过 npm install，不生成 nod
     assert.ok(!fs.existsSync(path.join(dir, 'node_modules')), '不应生成 node_modules');
     assert.ok(!fs.existsSync(path.join(dir, 'package-lock.json')), '不应生成 package-lock.json');
 
-    // 声明与 check 口径不变：仍锁定 2.4.1，check 保持 15 PASS
+    // 声明与 check 口径不变：仍锁定 2.4.1，check 保持 16 PASS
     const pkg = JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf8'));
     assert.equal(pkg.devDependencies['@fission-ai/openspec'], '2.4.1');
     assert.equal(cli(['check', '--project', dir]).status, 0);

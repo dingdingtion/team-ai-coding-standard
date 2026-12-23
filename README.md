@@ -3,7 +3,7 @@
 把《团队 AI 研发规范 V1.2》落地为**可通过 npm 包分发和安装的公共团队规范**。业务项目 `npm install` 后执行一条命令，即可获得 `AGENTS.md` 红线摘要（区块外可放项目自有内容）、由 OpenCode `instructions` 自动加载的完整规范正文、5 个团队 Skill、通用规则/技术标准、基于 OpenSpec 官方 fork 的 `team-spec-driven` 定制 Schema（4 份团队扩展工件模板）与校验脚本，以及接入完整性校验与 Git 门禁。
 
 ```text
-规范文档 V1.2  ──实现──▶  @team/ai-dev-standard@2.3.1  ──安装──▶  业务项目
+规范文档 V1.2  ──实现──▶  @team/ai-dev-standard@2.4.0  ──安装──▶  业务项目
                             (公共基线 + CLI)                    (.ai-standard/ + AGENTS.md)
 ```
 
@@ -58,7 +58,7 @@ ai-dev-standard/
 
 ```bash
 # 1. 安装（建议锁定版本，或在内部 registry 发布）
-npm install -D @team/ai-dev-standard@2.3.1
+npm install -D @team/ai-dev-standard@2.4.0
 
 # 2. 首次接入：把规范装进项目
 npx ai-dev-standard init
@@ -75,7 +75,7 @@ npx ai-dev-standard check
 ├── ai-standard.config.json     ← 接入版本与项目级适配项
 ├── openspec/config.yaml        ← 生成（已存在则保留），schema: team-spec-driven
 ├── openspec/schemas/team-spec-driven/ ← 定制 Schema 与 4 份模板（纳入基线哈希校验）
-├── opencode.jsonc              ← 生成或补齐 default_agent: main、skills: ["./.ai-standard/skills"]、instructions: ["./.ai-standard/agents-rules.md"]（自动加载完整规范）、mcp.servers.atlassian（Atlassian Cloud v2）
+├── opencode.jsonc              ← 生成或补齐 default_agent: main、skills: ["./.ai-standard/skills"]、instructions: ["./.ai-standard/agents-rules.md"]（自动加载完整规范）、tool_output（工具输出兜底上限）、mcp.servers.atlassian（Atlassian Cloud v2）
 ├── package.json                ← 追加 standard:* scripts 与 devDependencies["@fission-ai/openspec"]；仅当未检测到 openspec CLI 时才执行 npm install
 ├── .opencode/agents/           ← 3 个 OpenCode Agent 定义（纳入基线哈希校验）
 └── .ai-standard/
@@ -95,7 +95,7 @@ npx ai-dev-standard check
 |---|---|
 | `init` | 首次安装公共基线、3 个 OpenCode Agent 定义、生成 AGENTS.md 摘要托管区块；`opencode.jsonc` 补齐 `default_agent` / Skill 注册 / 规范指令加载（instructions）/ Confluence MCP 端点；写入 OpenSpec CLI devDependency，安装前预检项目本地 / 全局 `openspec` 命令，已装则跳过 `npm install`（不生成 `node_modules`），未装才自动安装（`--no-install` 显式跳过） |
 | `sync` | 升级 npm 包版本后同步基线（含 Agent 定义）；检测到项目私自修改基线时拒绝执行（`--force` 才覆盖） |
-| `check` / `doctor` | 校验版本、基线哈希、托管区块、接入配置、OpenCode Agent / default_agent / Skill 注册 / 规范指令注册（instructions）/ Confluence MCP 端点、OpenSpec CLI 依赖与配置、Skill 文件与校验脚本；`--json` 输出结构化结果 |
+| `check` / `doctor` | 校验版本、基线哈希、托管区块、接入配置、OpenCode Agent / default_agent / Skill 注册 / 规范指令注册（instructions）/ 工具输出上限（tool_output）/ Confluence MCP 端点、OpenSpec CLI 依赖与配置、Skill 文件与校验脚本；`--json` 输出结构化结果 |
 | `status` | 查看接入版本、漂移、是否可升级；`--json` |
 | `hooks` | 安装 `commit-msg` Hook（REQ ID 门禁） |
 | `check-commit <msg-file>` | 校验提交信息是否关联 REQ ID / 项目既有 User Story ID；供 Hook 与 CI 调用 |
@@ -145,9 +145,10 @@ OpenSpec 2.x 要求 **Node.js ≥ 22.20.0**，本包 `engines` 同步提高到�
 | `git.strict` | Hook 未找到 CLI 时是否严格失败 |
 | `package.json` 的 `devDependencies["@fission-ai/openspec"]` | 团队锁定 OpenSpec CLI 版本，`init` 写入声明（已装 CLI 时不重复安装）、`sync` 同步版本；不要改成其他版本以满足项目自定义 |
 | `opencode.jsonc` 的 `mcp.servers.atlassian` | Atlassian Cloud v2 端点 `https://mcp.atlassian.com/v2/mcp`；可追加项目自己的 MCP server，不得删除团队条目 |
+| `opencode.jsonc` 的 `tool_output` | 工具输出兜底上限（`max_lines` / `max_bytes`，团队默认 1200 / 40960）；项目可自定义，`sync` 不覆盖。仅安全网，命令输出纪律由 `agents-rules.md` §7 通过 `instructions` 约束 |
 | `openspec/config.yaml` 的 `context` / `rules` / `operations` | 补充实际技术栈、业务上下文与按工件分组的团队规则（原生 CLI 会注入工件指令） |
 
-`check` 会强制校验 `version`、`package`、`reqIdPattern` 存在、OpenSpec `schema = team-spec-driven`、定制 Schema 5 个文件与 3 个 Agent 定义哈希、`opencode.jsonc` 的 `default_agent = main` 与 `skills` 中的 `./.ai-standard/skills` 注册；项目自定义内容写入 `.ai-standard/local/`（自定义 Agent 可另取文件名放入 `.opencode/agents/`，自定义 Skill 源可追加到 `skills` 数组），**不得**削弱公共基线规则。
+`check` 会强制校验 `version`、`package`、`reqIdPattern` 存在、OpenSpec `schema = team-spec-driven`、定制 Schema 5 个文件与 3 个 Agent 定义哈希、`opencode.jsonc` 的 `default_agent = main`、`skills` 中的 `./.ai-standard/skills` 注册、`instructions` 中的 `./.ai-standard/agents-rules.md` 注册与 `tool_output` 存在性；新装项目期望 16 PASS / 0 FAIL；项目自定义内容写入 `.ai-standard/local/`（自定义 Agent 可另取文件名放入 `.opencode/agents/`，自定义 Skill 源可追加到 `skills` 数组），**不得**削弱公共基线规则。
 
 完整示例见 `examples/business-project/ai-standard.config.json`。
 
@@ -231,7 +232,7 @@ npm view @team/ai-dev-standard --registry=http://localhost:4873/   # 核对 vers
 # A. 全新安装 → init → check
 npm install -D @team/ai-dev-standard@X.Y.Z --registry=http://localhost:4873/
 npx ai-dev-standard init --project <临时目录>
-npx ai-dev-standard check --project <临时目录>        # 期望 PASS（15 PASS / 0 FAIL）
+npx ai-dev-standard check --project <临时目录>        # 期望 PASS（16 PASS / 0 FAIL）
 
 # B. 旧项目升级路径（用上一版本已 init 的项目）
 npm install -D @team/ai-dev-standard@X.Y.Z --registry=http://localhost:4873/
@@ -253,13 +254,13 @@ npx ai-dev-standard check --project <旧项目>
 - `@fission-ai/openspec@2.4.1` 作为业务项目 devDependency 由 `init` 写入声明、`sync` 同步版本；`init` 安装前预检项目本地 / 全局 `openspec` 命令，命令可用即跳过 `npm install`（不生成 `node_modules`），未装才安装；原生 CLI 与 `spec-driven` 由它提供，本包只分发官方 fork 的项目本地 Schema 与 4 份模板。
 - `grill-me` 为外部引入 + 团队适配 Skill：已合并上游 https://github.com/mattpocock/skills 中 `grilling` 原语的方法论核心（design tree / frontier / rounds / 推荐答案格式 / 事实自查 / 用户确认收尾），按 V1.2 裁剪为「一次聚焦一个关键问题」，并保留 MIT 许可声明（`.ai-standard/skills/grill-me/UPSTREAM-LICENSE.md`）。
 - 原生 `spec-driven` 由 `@fission-ai/openspec` 提供（本包通过业务项目 devDependency 锁定并安装）；本包分发其官方 fork 出的项目本地 Schema 与 4 份模板，不重写流转引擎；`check-schema.sh` 负责「Schema 结构 + 工件格式」两道校验。OpenCode 运行时同样由项目侧提供。
-- 本包提供 `AGENTS.md` 摘要、`.ai-standard/agents-rules.md` 完整正文、3 个 OpenCode Agent 定义、Skill、OpenSpec 项目配置模板与校验脚本，不代替 Confluence、GitLab、CI 与人工决策。Agent 定义按 OpenCode V2 格式（`.opencode/agents/*.md` + `opencode.jsonc`），`model` 由项目会话继承；Skill 文件保留在 `.ai-standard/skills/`，通过 `opencode.jsonc` 的 `skills` 数组注册给 OpenCode，不复制成第二份基线。OpenCode **不会**解析 AGENTS.md 内的文件引用，因此完整规范必须通过 `instructions` 数组注册，由运行时自动注入上下文；项目根 AGENTS.md 只保留红线摘要，业务内容写在区块外。
+- 本包提供 `AGENTS.md` 摘要、`.ai-standard/agents-rules.md` 完整正文、3 个 OpenCode Agent 定义、Skill、OpenSpec 项目配置模板与校验脚本，不代替 Confluence、GitLab、CI 与人工决策。Agent 定义按 OpenCode V2 格式（`.opencode/agents/*.md` + `opencode.jsonc`），`model` 由项目会话继承；Skill 文件保留在 `.ai-standard/skills/`，通过 `opencode.jsonc` 的 `skills` 数组注册给 OpenCode，不复制成第二份基线。OpenCode **不会**解析 AGENTS.md 内的文件引用，因此完整规范必须通过 `instructions` 数组注册，由运行时自动注入上下文；项目根 AGENTS.md 只保留红线摘要，业务内容写在区块外。`tool_output` 由 `init`/`sync` 写入 `opencode.jsonc` 作为平台兜底上限，仅防偶发失控；命令输出纪律由 `agents-rules.md` §7 通过 `instructions` 注入，三层分工与工具能力背景见随包 `docs/team-shell-output-discipline.md`（不进基线 prompt）。
 - 不自动修改 Confluence 正式内容；文档同步遵循「新增章节、人工审核、人工合并」。
 
 ## 10. 本地验证
 
 ```bash
-npm test            # 15 个端到端用例：init/check/status/sync/check-commit/hooks/check-schema/agents/Skill 注册/MCP 与依赖/CLI 安装预检/升级迁移/定制 Schema/发布包边界
+npm test            # 16 个端到端用例：init/check/status/sync/check-commit/hooks/check-schema/agents/Skill 注册/规范指令/工具输出上限/MCP 与依赖/CLI 安装预检/升级迁移/定制 Schema/发布包边界
 npm run pack:check  # 确认 npm 包分发文件
 ```
 

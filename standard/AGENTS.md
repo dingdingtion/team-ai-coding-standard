@@ -15,6 +15,7 @@
 - 不得直接覆盖 Confluence 原有正式内容；不得把 Git Commit 等同于 OpenSpec Archive。
 - 不得擅自改变接口契约、数据结构或业务规则；代码实现与 Code Review 必须分离。
 - 跨仓变更按 `.ai-standard/common/rules/06-cross-repository-collaboration.md` 执行。
+- 长输出命令先落盘再切片，禁止裸跑全量测试、`cat` 大文件与全仓 `grep -r`；交付门禁要求的完整测试仍须执行，完整约束见 `.ai-standard/agents-rules.md` §7。
 
 ## 流程摘要
 

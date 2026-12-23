@@ -34,6 +34,7 @@
 - `openspec/config.yaml` 通过 `context` / `rules` / `operations` 注入团队约束，`openspec/scripts/` 校验 Schema 结构并委托原生 strict 校验。
 - Skills 负责封装具体执行方法。
 - Rules 负责约束；跨仓协作由 `common/rules/06-cross-repository-collaboration.md` 约束，单仓库项目不受影响。
+- 命令输出纪律是 `agents-rules.md` §7（由 `instructions` 注入的系统级约束），平台兜底上限 `tool_output` 由 `init` / `sync` 写入 `opencode.jsonc`；三层分工与工具能力背景见随包 `docs/team-shell-output-discipline.md`，不进基线 prompt。
 - Standards 负责统一技术和质量要求。
 - Domains 负责沉淀可复用的领域知识。
 
