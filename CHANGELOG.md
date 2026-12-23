@@ -1,5 +1,18 @@
 # Changelog
 
+## 2.6.0
+
+补齐「子会话结论怎么回传」的契约，消除「review 会话已结束但回传内容为空」的编排断点；不新增阶段、工件、门禁与 `check` 项。
+
+- **问题**：独立 Review 阶段出现子会话结束却拿不到审查报告。规范此前只规定报告**内容**（`review.md` 输出段 / `03-independent-review.md` §5），没规定报告**落在哪、怎么回传、怎么算收到**：`review` 的 `edit` / `shell` 权限全 deny，唯一出口只有最终回复，与 §8.2「交接产物写入可追溯位置」存在冲突；`tool_output` 兜底上限（1200 行 / 40960 字节）若作用于子会话回传会截断长报告；派单输入白名单较窄时 review 按 §8.1 早停只输出状态标记；采集侧以最终结论字段判定「已收到报告」，缺字段即判空。
+- **规范正文**：`standard/agents-rules.md` §8.4 由「派单输入白名单」扩为**派单与子会话回传契约**，新增三条：回传契约（结论以单次完整文本作为子会话最后一条回复输出，不拆分片、不写入思考或工具调用、不以收尾语代替报告，review 结论置于末尾）、落点收口（review 不自行落盘，由 Main 收录并写入 8.2 可追溯位置，需要时按 7.1 切片读取）、空回传处理（空 / 缺最终结论 / 只有状态标记按 §6 标 `BLOCKED`，续接原会话追加一次仅要求输出的请求，仍为空则按 §5 回退独立 Review 阶段，Main 不得代下结论）。§7.4 补一条边界：`tool_output` 只作用于单次工具结果，不适用于子会话结论回传。`standard/AGENTS.md` 托管区块补一行摘要兜底。
+- **Agent 与标准口径**：`standard/opencode/agents/review.md` 输出段明确「唯一出口是会话最后一条回复」、核实不到权威工件时仍输出完整报告框架并标注 `BLOCKED` / `NEEDS_HUMAN_REVIEW`、不得只吐状态标记；`standard/common/standards/03-independent-review.md` §5 同步结论置于末尾与回传契约引用，不新增报告字段。
+- **口径边界**：不新增 `check` 项——仍与 §7 / §8 共用同一条 `instructions` 注入链路，新装项目仍是 **16 PASS / 0 FAIL**；基线 29 文件 + 8 个外部文件不变，`opencode.jsonc` 配置不变，npm 包仍是 58 文件。回传契约约束的是「结论以什么形式出现在哪里」，不改变 §3 流程、§5 交付门禁与 §6 输出要求；采集侧的通道与判定逻辑属业务系统编排器，不在本包内。
+- **随包文档**：`docs/team-shell-output-discipline.md` 补 `tool_output` 作用对象边界与检查清单项；`docs/team-context-handoff-discipline.md` 宣贯清单补「验收子会话回传」项。两篇均不进基线 prompt、不安装到业务项目。
+- **版本同步**：`package.json` / `standard/openspec/openspec-version` / `examples/business-project/ai-standard.config.json` 与两处安装命令升到 2.6.0；README 版本图、培训文档配套版本与测试数同步。
+- **测试**：新增 1 个用例（§8.4 回传契约 / §7.4 边界 / review 输出口径 / 03 标准引用 / 摘要兜底 / check 仍 16 PASS），`npm test` 18/18 通过；`npm run pack:check` 58 文件。
+- **升级注意**：`npm install -D @team/ai-dev-standard@2.6.0 && npx ai-dev-standard sync && npx ai-dev-standard check`。`sync` 会更新 `.ai-standard/agents-rules.md`、`.ai-standard/common/standards/03-independent-review.md`、`.opencode/agents/review.md` 与 `AGENTS.md` 托管区块摘要；无新增落盘基线文件，项目自定义内容与区块外内容不受影响。
+
 ## 2.5.0
 
 把「会话与上下文交接纪律」单独成节 §8，与 2.4.0 的 §7 并列：§7 管上下文的**长度侧累积**，§8 管**输入侧污染**，两者互补、不得互相替代。

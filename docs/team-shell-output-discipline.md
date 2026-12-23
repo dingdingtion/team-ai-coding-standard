@@ -1,7 +1,7 @@
 # 命令输出纪律：三层防线与「写进规范」的理由
 
 > 随 `@team/ai-dev-standard` 分发于 `docs/`，**不安装到业务项目**。
-> 配套版本：`@team/ai-dev-standard@2.5.0`；工具能力陈述核对日期：2026-12-23。
+> 配套版本：`@team/ai-dev-standard@2.6.0`；工具能力陈述核对日期：2026-12-23。
 > 强制约束正文在 `.ai-standard/agents-rules.md` §7（由 `opencode.jsonc` 的 `instructions` 自动注入）；本文是背景与宣贯材料，**不进基线 prompt**。
 > 姊妹篇：`docs/team-context-handoff-discipline.md`（§8 会话与上下文交接纪律）。§7 管上下文的**长度侧累积**，§8 管**输入侧污染**，两者并列互补。
 
@@ -45,6 +45,8 @@ OpenCode 的 `tool_output.max_lines` / `max_bytes` 分别限制一次工具结�
 
 它只防偶发失控，**不能**替代 7.1 / 7.2：有了上限不等于可以裸跑，截断本身也会丢信息。
 
+作用对象是**单次工具结果**，不是子会话结论回传：子会话报告按 §8.4 回传契约须单次完整输出于最后一条回复，长报告由 Main 落盘后按 7.1 切片读取；不得指望该上限削短报告——削短即等于制造截断或空回传。
+
 ## 3. 为什么背景不写进基线正文
 
 - 正文每次会话都注入，token 有限；工具能力陈述（hook 机制、字段名、默认值）会过期，写进去只会稀释红线。
@@ -64,7 +66,8 @@ OpenCode 的 `tool_output.max_lines` / `max_bytes` 分别限制一次工具结�
 
 ## 6. 宣贯检查清单
 
-- [ ] 业务项目升级到 2.5.0 并执行 `npx ai-dev-standard sync && npx ai-dev-standard check`（16 PASS / 0 FAIL）。
+- [ ] 业务项目升级到 2.6.0 并执行 `npx ai-dev-standard sync && npx ai-dev-standard check`（16 PASS / 0 FAIL）。
+- [ ] 确认子会话结论回传不受 `tool_output` 截断，长报告由 Main 落盘切片读取（§7.4 / §8.4）。
 - [ ] 确认 `opencode.jsonc` 含 `instructions` 与 `tool_output`，且 `AGENTS.md` 托管区块含命令输出纪律与会话交接纪律两行摘要。
 - [ ] 团队内统一「先落盘、再切片、不重跑」的命令行习惯；Code Review 关注是否有裸跑全量测试/大文件读取。
 - [ ] 与 §8 一起宣讲：长度侧靠本纪律，输入侧靠「权威来源准入 + 交接最小集」，两条同时生效。

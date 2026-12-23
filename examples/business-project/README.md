@@ -35,7 +35,7 @@ business-project/
 ## 命令速查
 
 ```bash
-npm install -D @team/ai-dev-standard@2.5.0
+npm install -D @team/ai-dev-standard@2.6.0
 npx ai-dev-standard init
 npx ai-dev-standard hooks          # 可选
 npx ai-dev-standard check

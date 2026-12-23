@@ -50,4 +50,8 @@ permissions:
 
 ## 输出
 
-审查报告至少包含：审查范围、REQ ID、Confluence 版本、OpenSpec Change、发现问题（含严重级别与影响范围、文件与行号引用）、测试覆盖评估、处理建议与最终结论。结论必须明确为 `PASS` / `FAIL` / `NEEDS_HUMAN_REVIEW` 之一。
+审查报告至少包含：审查范围、REQ ID、Confluence 版本、OpenSpec Change、发现问题（含严重级别与影响范围、文件与行号引用）、测试覆盖评估、处理建议与最终结论。结论必须明确为 `PASS` / `FAIL` / `NEEDS_HUMAN_REVIEW` 之一，并置于报告末尾。
+
+**唯一出口是会话最后一条回复**（`edit` / `shell` 权限已 deny，报告不落盘，由 Main Agent 收录）：以单次完整文本输出，不拆分片、不写入思考过程或工具调用、不以「审查完成」之类收尾语代替报告。
+
+核实不到权威工件时，仍须输出完整报告框架，对无法核实项按规范 §6 / §8.1 标注 `BLOCKED` 或 `NEEDS_HUMAN_REVIEW` 并写明缺失项，不得只输出一句状态标记、不得靠推测补齐；Main 可按 §8.4 续接本会话追加一次仅要求输出完整结论的请求。

@@ -39,4 +39,4 @@ CI 和 Review Agent 可以并行执行，二者职责独立：
 
 ## 5. 输出内容
 
-审查报告至少包含：审查范围、REQ ID、Confluence 版本、OpenSpec Change、发现问题（含严重级别与影响范围）、测试覆盖评估、处理建议与最终结论。
+审查报告至少包含：审查范围、REQ ID、Confluence 版本、OpenSpec Change、发现问题（含严重级别与影响范围）、测试覆盖评估、处理建议与最终结论。结论口径见 §3，须置于报告末尾；报告由 Review Agent 在子会话最后一条回复中单次完整输出（唯一出口），由 Main Agent 收录落盘，回传契约见规范 §8.4 与 `.opencode/agents/review.md`。

@@ -383,6 +383,37 @@ test('§8 会话与上下文交接纪律随基线注入、与 §7 并列且不�
   } finally { rmrf(dir); }
 });
 
+test('§8.4 子会话回传契约、review 输出口径与 tool_output 边界随基线生效', () => {
+  const dir = project();
+  try {
+    assert.equal(cli(['init', '--project', dir]).status, 0);
+
+    const rules = fs.readFileSync(path.join(dir, '.ai-standard', 'agents-rules.md'), 'utf8');
+    assert.ok(rules.includes('**8.4 Agent 派单与子会话**'), '§8.4 小节标题保持不变');
+    assert.match(rules, /回传契约/);
+    assert.match(rules, /单次完整文本/);
+    assert.match(rules, /落点收口/);
+    assert.match(rules, /空回传处理/);
+    assert.match(rules, /不重新派单/);
+    assert.match(rules, /只作用于\*\*单次工具结果\*\*/);
+
+    const agents = fs.readFileSync(path.join(dir, 'AGENTS.md'), 'utf8');
+    assert.match(agents, /续接原会话追加一次输出请求/);
+
+    const review = fs.readFileSync(path.join(dir, '.opencode', 'agents', 'review.md'), 'utf8');
+    assert.match(review, /唯一出口是会话最后一条回复/);
+    assert.match(review, /不拆分片/);
+    assert.match(review, /仍须输出完整报告框架/);
+    const standard = fs.readFileSync(path.join(dir, '.ai-standard', 'common', 'standards', '03-independent-review.md'), 'utf8');
+    assert.match(standard, /回传契约见规范 §8\.4/);
+
+    // 回传契约不新增 check 项：仍是 16 PASS / 0 FAIL
+    const checked = JSON.parse(cli(['check', '--project', dir, '--json']).stdout);
+    assert.equal(checked.summary.pass, 16);
+    assert.equal(checked.summary.fail, 0);
+  } finally { rmrf(dir); }
+});
+
 test('Confluence MCP 与 OpenSpec 依赖受 check 保护且保留项目已有 MCP 配置', () => {
   const dir = project();
   try {

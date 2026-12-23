@@ -17,6 +17,7 @@
 - 跨仓变更按 `.ai-standard/common/rules/06-cross-repository-collaboration.md` 执行。
 - 长输出命令先落盘再切片，禁止裸跑全量测试、`cat` 大文件与全仓 `grep -r`；交付门禁要求的完整测试仍须执行，完整约束见 `.ai-standard/agents-rules.md` §7。
 - 会话上下文只从 Confluence / OpenSpec 工件等权威来源重建，聊天记录与历史推测仅作线索；交接须标注出处，无法核实标记 BLOCKED / NEEDS_HUMAN_REVIEW，完整约束见 `.ai-standard/agents-rules.md` §8。
+- 子会话结论须在最后一条回复中单次完整输出；空回传或缺最终结论标记 `BLOCKED`，续接原会话追加一次输出请求，仍为空则回退独立 Review，完整约束见 `.ai-standard/agents-rules.md` §8.4。
 
 ## 流程摘要
 
