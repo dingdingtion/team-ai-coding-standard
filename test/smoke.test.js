@@ -71,13 +71,18 @@ test('init 安装完整基线并保留项目原有 AGENTS.md 内容', () => {
     assert.match(agents, /AI 行为约束 · 摘要/);
     assert.match(agents, /\.ai-standard\/agents-rules\.md/, '摘要必须指向自动加载的完整规范');
     assert.match(agents, /长输出命令先落盘再切片/, '摘要必须包含命令输出纪律红线');
+    assert.match(agents, /会话上下文只从 Confluence/, '摘要必须包含会话交接纪律红线');
     assert.doesNotMatch(agents, /^## 3\. 统一研发流程$/m, '完整流程正文不得进入项目根 AGENTS.md');
 
     const rules = fs.readFileSync(path.join(dir, '.ai-standard', 'agents-rules.md'), 'utf8');
     assert.match(rules, /^## 3\. 统一研发流程$/m);
     assert.match(rules, /^## 5\. 交付门禁（缺一不可）$/m);
     assert.match(rules, /^## 7\. 命令输出纪律（强制）$/m);
+    assert.match(rules, /^## 8\. 会话与上下文交接纪律（强制）$/m);
+    assert.match(rules, /长度侧累积/);
+    assert.match(rules, /输入侧污染/);
     assert.match(rules, /不得裸跑长输出命令而不落盘切片/);
+    assert.match(rules, /不得把聊天记录、历史会话推测或过期结论当作正式依据带入会话/);
     assert.match(rules, /完整测试仍须执行/);
     assert.match(rules, /代码实现与 Code Review 必须分离/);
 
@@ -333,6 +338,48 @@ test('tool_output 兜底上限由 init/sync 维护并被 check 保护', () => {
     assert.equal(cli(['sync', '--project', dir, '--force']).status, 0);
     assert.deepEqual(JSON.parse(fs.readFileSync(ocFile, 'utf8')).tool_output, { max_lines: 1200, max_bytes: 40960 });
     assert.equal(cli(['check', '--project', dir]).status, 0);
+  } finally { rmrf(dir); }
+});
+
+test('§8 会话与上下文交接纪律随基线注入、与 §7 并列且不新增 check 项', () => {
+  const dir = project();
+  try {
+    assert.equal(cli(['init', '--project', dir]).status, 0);
+
+    const rules = fs.readFileSync(path.join(dir, '.ai-standard', 'agents-rules.md'), 'utf8');
+    const s7 = rules.indexOf('## 7. 命令输出纪律（强制）');
+    const s8 = rules.indexOf('## 8. 会话与上下文交接纪律（强制）');
+    assert.ok(s7 > 0 && s8 > s7, '§8 必须作为独立章节排在 §7 之后');
+    for (const h of ['8.1 上下文只从权威来源重建', '8.2 交接最小集与落点', '8.3 禁止跨会话继承的污染', '8.4 Agent 派单与子会话', '8.5 生效方式']) {
+      assert.ok(rules.includes('**' + h + '**'), '缺少小节：' + h);
+    }
+    assert.match(rules, /Confluence 正式需求（REQ ID）/);
+    assert.match(rules, /NEEDS_HUMAN_REVIEW.*BLOCKED/);
+    assert.match(rules, /不得只留在聊天记录里/);
+    assert.match(rules, /落盘切片不能净化被污染的来源/);
+
+    const agents = fs.readFileSync(path.join(dir, 'AGENTS.md'), 'utf8');
+    assert.match(agents, /§7/);
+    assert.match(agents, /§8/);
+
+    // §8 与 §7 共用 instructions 注入链路，不新增 check 项：仍是 16 PASS / 0 FAIL
+    const checked = JSON.parse(cli(['check', '--project', dir, '--json']).stdout);
+    assert.equal(checked.summary.pass, 16);
+    assert.equal(checked.summary.fail, 0);
+    assert.equal(checked.summary.warn, 0);
+
+    // 随包宣贯文档只分发不安装，npm 包 57 → 58 文件
+    assert.ok(fs.existsSync(path.join(ROOT, 'docs', 'team-context-handoff-discipline.md')));
+    assert.ok(!fs.existsSync(path.join(dir, 'docs')), 'docs/ 不安装到业务项目');
+    const packed = spawnSync('npm', ['pack', '--dry-run', '--json'], {
+      cwd: ROOT, encoding: 'utf8', maxBuffer: 10 * 1024 * 1024
+    });
+    assert.equal(packed.status, 0, packed.stderr);
+    const entries = JSON.parse(packed.stdout)[0].files.map((f) => f.path);
+    assert.equal(entries.length, 58);
+    for (const doc of ['docs/team-training-6.1-agent-roles.md', 'docs/team-shell-output-discipline.md', 'docs/team-context-handoff-discipline.md']) {
+      assert.ok(entries.includes(doc), '随包文档缺失：' + doc);
+    }
   } finally { rmrf(dir); }
 });
 

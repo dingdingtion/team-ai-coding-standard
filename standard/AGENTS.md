@@ -16,6 +16,7 @@
 - 不得擅自改变接口契约、数据结构或业务规则；代码实现与 Code Review 必须分离。
 - 跨仓变更按 `.ai-standard/common/rules/06-cross-repository-collaboration.md` 执行。
 - 长输出命令先落盘再切片，禁止裸跑全量测试、`cat` 大文件与全仓 `grep -r`；交付门禁要求的完整测试仍须执行，完整约束见 `.ai-standard/agents-rules.md` §7。
+- 会话上下文只从 Confluence / OpenSpec 工件等权威来源重建，聊天记录与历史推测仅作线索；交接须标注出处，无法核实标记 BLOCKED / NEEDS_HUMAN_REVIEW，完整约束见 `.ai-standard/agents-rules.md` §8。
 
 ## 流程摘要
 

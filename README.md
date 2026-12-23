@@ -3,7 +3,7 @@
 把《团队 AI 研发规范 V1.2》落地为**可通过 npm 包分发和安装的公共团队规范**。业务项目 `npm install` 后执行一条命令，即可获得 `AGENTS.md` 红线摘要（区块外可放项目自有内容）、由 OpenCode `instructions` 自动加载的完整规范正文、5 个团队 Skill、通用规则/技术标准、基于 OpenSpec 官方 fork 的 `team-spec-driven` 定制 Schema（4 份团队扩展工件模板）与校验脚本，以及接入完整性校验与 Git 门禁。
 
 ```text
-规范文档 V1.2  ──实现──▶  @team/ai-dev-standard@2.4.0  ──安装──▶  业务项目
+规范文档 V1.2  ──实现──▶  @team/ai-dev-standard@2.5.0  ──安装──▶  业务项目
                             (公共基线 + CLI)                    (.ai-standard/ + AGENTS.md)
 ```
 
@@ -32,7 +32,7 @@ ai-dev-standard/
 ├── lib/                          CLI 实现（cli / paths / utils / manifest / agents / opencode / commands / index）
 ├── standard/                    ★ 公共基线（分发内容）
 │   ├── AGENTS.md                  AI 行为约束摘要（注入业务项目 AGENTS.md 托管区块）
-│   ├── agents-rules.md            完整行为约束正文（安装到 .ai-standard/，由 instructions 自动加载）
+│   ├── agents-rules.md            完整行为约束正文（安装到 .ai-standard/，由 instructions 自动加载；§7 命令输出纪律 / §8 会话与上下文交接纪律）
 │   ├── INDEX.md / README.md
 │   ├── common/INDEX.md
 │   │   ├── rules/                 7 个强制规则（含跨仓协作）
@@ -48,7 +48,7 @@ ai-dev-standard/
 │       │   └── templates/          4 份团队扩展工件模板
 │       └── scripts/               build-config.sh / check-schema.sh
 ├── test/smoke.test.js            端到端自动化验证
-├── docs/                        团队宣贯文档（随包分发，不安装到业务项目）
+├── docs/                        3 份团队宣贯文档（随包分发，不安装到业务项目）
 └── examples/                     业务项目接入示例
 ```
 
@@ -58,7 +58,7 @@ ai-dev-standard/
 
 ```bash
 # 1. 安装（建议锁定版本，或在内部 registry 发布）
-npm install -D @team/ai-dev-standard@2.4.0
+npm install -D @team/ai-dev-standard@2.5.0
 
 # 2. 首次接入：把规范装进项目
 npx ai-dev-standard init
@@ -254,13 +254,13 @@ npx ai-dev-standard check --project <旧项目>
 - `@fission-ai/openspec@2.4.1` 作为业务项目 devDependency 由 `init` 写入声明、`sync` 同步版本；`init` 安装前预检项目本地 / 全局 `openspec` 命令，命令可用即跳过 `npm install`（不生成 `node_modules`），未装才安装；原生 CLI 与 `spec-driven` 由它提供，本包只分发官方 fork 的项目本地 Schema 与 4 份模板。
 - `grill-me` 为外部引入 + 团队适配 Skill：已合并上游 https://github.com/mattpocock/skills 中 `grilling` 原语的方法论核心（design tree / frontier / rounds / 推荐答案格式 / 事实自查 / 用户确认收尾），按 V1.2 裁剪为「一次聚焦一个关键问题」，并保留 MIT 许可声明（`.ai-standard/skills/grill-me/UPSTREAM-LICENSE.md`）。
 - 原生 `spec-driven` 由 `@fission-ai/openspec` 提供（本包通过业务项目 devDependency 锁定并安装）；本包分发其官方 fork 出的项目本地 Schema 与 4 份模板，不重写流转引擎；`check-schema.sh` 负责「Schema 结构 + 工件格式」两道校验。OpenCode 运行时同样由项目侧提供。
-- 本包提供 `AGENTS.md` 摘要、`.ai-standard/agents-rules.md` 完整正文、3 个 OpenCode Agent 定义、Skill、OpenSpec 项目配置模板与校验脚本，不代替 Confluence、GitLab、CI 与人工决策。Agent 定义按 OpenCode V2 格式（`.opencode/agents/*.md` + `opencode.jsonc`），`model` 由项目会话继承；Skill 文件保留在 `.ai-standard/skills/`，通过 `opencode.jsonc` 的 `skills` 数组注册给 OpenCode，不复制成第二份基线。OpenCode **不会**解析 AGENTS.md 内的文件引用，因此完整规范必须通过 `instructions` 数组注册，由运行时自动注入上下文；项目根 AGENTS.md 只保留红线摘要，业务内容写在区块外。`tool_output` 由 `init`/`sync` 写入 `opencode.jsonc` 作为平台兜底上限，仅防偶发失控；命令输出纪律由 `agents-rules.md` §7 通过 `instructions` 注入，三层分工与工具能力背景见随包 `docs/team-shell-output-discipline.md`（不进基线 prompt）。
+- 本包提供 `AGENTS.md` 摘要、`.ai-standard/agents-rules.md` 完整正文、3 个 OpenCode Agent 定义、Skill、OpenSpec 项目配置模板与校验脚本，不代替 Confluence、GitLab、CI 与人工决策。Agent 定义按 OpenCode V2 格式（`.opencode/agents/*.md` + `opencode.jsonc`），`model` 由项目会话继承；Skill 文件保留在 `.ai-standard/skills/`，通过 `opencode.jsonc` 的 `skills` 数组注册给 OpenCode，不复制成第二份基线。OpenCode **不会**解析 AGENTS.md 内的文件引用，因此完整规范必须通过 `instructions` 数组注册，由运行时自动注入上下文；项目根 AGENTS.md 只保留红线摘要，业务内容写在区块外。`tool_output` 由 `init`/`sync` 写入 `opencode.jsonc` 作为平台兜底上限，仅防偶发失控；命令输出纪律由 `agents-rules.md` §7 通过 `instructions` 注入，三层分工与工具能力背景见随包 `docs/team-shell-output-discipline.md`（不进基线 prompt）。并列的 §8「会话与上下文交接纪律」管上下文的**输入侧污染**（权威来源准入、交接最小集、禁止跨会话继承、派单输入白名单），§7 管**长度侧累积**，两者互补、不得互相替代；两侧分工见随包 `docs/team-context-handoff-discipline.md`。
 - 不自动修改 Confluence 正式内容；文档同步遵循「新增章节、人工审核、人工合并」。
 
 ## 10. 本地验证
 
 ```bash
-npm test            # 16 个端到端用例：init/check/status/sync/check-commit/hooks/check-schema/agents/Skill 注册/规范指令/工具输出上限/MCP 与依赖/CLI 安装预检/升级迁移/定制 Schema/发布包边界
+npm test            # 17 个端到端用例：init/check/status/sync/check-commit/hooks/check-schema/agents/Skill 注册/规范指令/工具输出上限/会话交接纪律/MCP 与依赖/CLI 安装预检/升级迁移/定制 Schema/发布包边界
 npm run pack:check  # 确认 npm 包分发文件
 ```
 

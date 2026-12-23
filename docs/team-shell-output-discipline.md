@@ -1,14 +1,17 @@
 # 命令输出纪律：三层防线与「写进规范」的理由
 
 > 随 `@team/ai-dev-standard` 分发于 `docs/`，**不安装到业务项目**。
-> 配套版本：`@team/ai-dev-standard@2.4.0`；工具能力陈述核对日期：2026-12-23。
+> 配套版本：`@team/ai-dev-standard@2.5.0`；工具能力陈述核对日期：2026-12-23。
 > 强制约束正文在 `.ai-standard/agents-rules.md` §7（由 `opencode.jsonc` 的 `instructions` 自动注入）；本文是背景与宣贯材料，**不进基线 prompt**。
+> 姊妹篇：`docs/team-context-handoff-discipline.md`（§8 会话与上下文交接纪律）。§7 管上下文的**长度侧累积**，§8 管**输入侧污染**，两者并列互补。
 
 ## 1. 结论
 
 shell 输出多是 AI 用命令行「看世界」的必然代价，不是故障；但会话数据里「早、碎、反复裸跑」放大了它，正好对应三层共识中**第 2 项（把规矩写进规范而不是靠自觉）**要治的病。
 
 三层里第 1 层最有效、第 2 层决定它能否稳定生效、第 3 层只是安全网。
+
+> 边界：这三层只治**长度侧累积**（输出怎么进上下文、进多少）。「什么有资格进上下文」是**输入侧污染**，由并列的 §8 负责，见 `docs/team-context-handoff-discipline.md`；落盘切片与 `tool_output` 都净化不了被污染的来源。
 
 ## 2. 行业共识的三层（不指望模型「自己记住」）
 
@@ -61,7 +64,8 @@ OpenCode 的 `tool_output.max_lines` / `max_bytes` 分别限制一次工具结�
 
 ## 6. 宣贯检查清单
 
-- [ ] 业务项目升级到 2.4.0 并执行 `npx ai-dev-standard sync && npx ai-dev-standard check`（16 PASS / 0 FAIL）。
-- [ ] 确认 `opencode.jsonc` 含 `instructions` 与 `tool_output`，且 `AGENTS.md` 托管区块含命令输出纪律摘要行。
+- [ ] 业务项目升级到 2.5.0 并执行 `npx ai-dev-standard sync && npx ai-dev-standard check`（16 PASS / 0 FAIL）。
+- [ ] 确认 `opencode.jsonc` 含 `instructions` 与 `tool_output`，且 `AGENTS.md` 托管区块含命令输出纪律与会话交接纪律两行摘要。
 - [ ] 团队内统一「先落盘、再切片、不重跑」的命令行习惯；Code Review 关注是否有裸跑全量测试/大文件读取。
+- [ ] 与 §8 一起宣讲：长度侧靠本纪律，输入侧靠「权威来源准入 + 交接最小集」，两条同时生效。
 - [ ] 工具能力陈述（hook、字段名、默认值）随工具版本变化时更新本文核对日期，不改基线正文。

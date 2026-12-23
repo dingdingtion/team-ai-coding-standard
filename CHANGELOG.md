@@ -1,5 +1,17 @@
 # Changelog
 
+## 2.5.0
+
+把「会话与上下文交接纪律」单独成节 §8，与 2.4.0 的 §7 并列：§7 管上下文的**长度侧累积**，§8 管**输入侧污染**，两者互补、不得互相替代。
+
+- **问题**：2.4.0 的 §7 + `tool_output` 只解决「输出怎么进上下文、进多少」，治不了「什么有资格进上下文」。会话启动、上下文压缩续接、任务中断恢复、Agent 派单时，聊天记录、历史推测、过期结论、未确认决策、AI 建议被当成正式依据带进来，污染输入侧；落盘切片与平台输出上限只削长度、不净化来源，且没有等价的平台开关能自动拦截。
+- **规范正文**：`standard/agents-rules.md` 新增 §8（强制），5 小节：8.1 上下文只从权威来源重建（Confluence / OpenSpec 工件 / Git-MR-CI 状态 / 代码现状 / 基线，聊天记录与推测仅作线索，逐项标注出处，无法核实标 `NEEDS_HUMAN_REVIEW` / `BLOCKED`）；8.2 交接最小集与落点（REQ ID、阶段与分级、已确认决策、未确认事项、工作区状态等写入可追溯位置，不得只留在聊天记录里，不新增阶段 / 工件 / 门禁）；8.3 禁止跨会话继承污染（不继承被推翻结论与试错方案，压缩摘要不得把推测改成事实，不得整段灌入无关历史）；8.4 Agent 派单输入白名单（范围 + Design 契约片段 + REQ ID + 权威工件路径，子会话结论由 Main 回权威来源核对后收口）；8.5 生效方式（由 `instructions` 注入，`check` 只校验注入链路）。§1 红线补一条指针，`standard/AGENTS.md` 摘要与 §7 摘要行并列补一行兜底。
+- **口径边界**：不新增 `check` 项——§8 与 §7 共用同一条 `instructions` 注入链路，`check` 只校验链路与兜底配置存在，不逐条检测模型是否把聊天记录当权威来源；新装项目仍是 **16 PASS / 0 FAIL**。基线 29 文件 + 8 个外部文件不变，`sync` 随版本升级同步正文与托管区块摘要；项目级适配仍不得削弱 8.1 的权威来源准入。
+- **随包文档**：新增 `docs/team-context-handoff-discipline.md`（两侧对照、三类污染入口、三层落点、为什么必须单独成节、诚实口径与宣贯清单），与 `docs/team-shell-output-discipline.md` 互为姊妹篇，均不进基线 prompt、不安装到业务项目；后者补齐 §1 结论与检查清单的 §8 分工说明。npm 包 57 → 58 文件。
+- **版本同步**：`package.json` / `standard/openspec/openspec-version` / `examples/business-project/ai-standard.config.json` 与两处安装命令升到 2.5.0；README（版本图 / 目录树 / 安装命令 / §9 边界 / §10）、基线 `README.md` 职责划分、培训文档配套版本与文件数 / 测试数同步。
+- **测试**：新增 1 个用例（§8 正文与摘要兜底、随包文档与包文件数、check 仍 16 PASS），`npm test` 17/17 通过；`npm run pack:check` 58 文件。
+- **升级注意**：`npm install -D @team/ai-dev-standard@2.5.0 && npx ai-dev-standard sync && npx ai-dev-standard check`。`sync` 会更新 `.ai-standard/agents-rules.md`、`.ai-standard/README.md` 与 `AGENTS.md` 托管区块摘要；无新增落盘基线文件，`opencode.jsonc` 配置不变，项目自定义内容与区块外内容不受影响。
+
 ## 2.4.0
 
 把「命令输出纪律」写进完整规范正文，并用 `opencode.jsonc` 的 `tool_output` 补上平台兜底上限；三层共识中「把规矩写进规范而不是靠自觉」这一层由既有 `instructions` 注入机制承接。
