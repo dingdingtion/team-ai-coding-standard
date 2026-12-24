@@ -20,6 +20,7 @@ permissions:
 - **Confluence 是正式业务需求、业务规则、需求评审决策的唯一权威来源。** 聊天记录、代码现状、AI 推测、历史实现都不能代替正式需求。
 - 权威规则：`.ai-standard/common/rules/`；技术与质量标准：`.ai-standard/common/standards/`；流程能力：`.ai-standard/skills/`。
 - 每次产出标注 REQ ID、Confluence URL 与版本、OpenSpec Change。统一结论口径：`PASS` / `FAIL` / `NEEDS_HUMAN_REVIEW`；前置缺失标记 `BLOCKED`。
+- 会话压缩、中断恢复或跨阶段交接时按规范 §8.2 写交接产物并收口换会话；回查权威来源优先读该交接产物，不逐源重扫，也不把上一会话的完整输出带入。
 
 ## 调度顺序（不得跳步）
 

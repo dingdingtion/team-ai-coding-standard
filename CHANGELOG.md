@@ -1,5 +1,18 @@
 # Changelog
 
+## 2.8.0
+
+把 §7 从「命令输出纪律」扩为「工具结果纪律」，覆盖实测中最大的上下文增量来源；§8.2 补会话收口触发，`check` 的 `tool_output` 项从存在性加严到值有效；不新增阶段、工件、门禁与 `check` 项。
+
+- **问题**：2026-12-24 的 usage-lens 实测（REQ-20261224-001，2.7.0）显示 31.57M tokens / 210 步 / 97.6% cache re-read，平均约 150k 每步，main 单会话 136 步占 67.4%。按「增量 → 重读成本」估算，`read` 240.92k ≈ 8.03M 为第一大头（是 `shell` 3.46M 的 2.3 倍），`execute` 2.34M、`skill` 1.31M、`webfetch`/`websearch` 0.91M 合计约 4.6M 完全在 §7 射程外；§7.2 对文件读取只有半句「读大文件前先确认行数并分段」。固定开销 13.06k/请求里团队规范仅 3.16k（24%，总量 2.1%），成本杠杆不在正文长度而在覆盖面与会话长度。`check` 的「OpenCode 工具输出上限」只看字段存在，项目放宽上限也判 PASS；`check` 全为静态校验，16 PASS 与运行时上下文治理不重叠。
+- **规范正文**：`standard/agents-rules.md` §7 改名「工具结果纪律（强制）」，7.1 适用范围扩到命令输出、文件读取、外部检索、Skill 结果与执行结果，补非命令类等价写法（分段读取、同一区间不重复读、结果较大时落盘切片、一次检索多次切片），7.2 补禁止项，7.4 补明 `tool_output` 不保护文件读取与外部检索结果；§1 红线与 `standard/AGENTS.md` 摘要两行同步。§8.2 末尾新增**会话收口触发**：上下文压缩、中断恢复、跨阶段交接或前缀明显膨胀时按最小集写交接产物并开新会话，新会话先读交接产物再逐项核验，事件型触发不设固定阈值；8.1–8.5 小节结构不变。`standard/opencode/agents/main.md` 补一句「回查优先读交接产物，不逐源重扫」。
+- **校验加固**：`lib/opencode.js` 增 `parseToolOutput` / `validToolOutput` 与 `configStatus().toolOutputValues` / `toolOutputValid`；`lib/commands/check.js` 的「OpenCode 工具输出上限」项加严为「正整数且不超过团队默认 1200 / 40960」，项目可自定义得更严、不得把安全网关掉，被放宽或填坏即 FAIL 并提示手动改回（`sync` 不覆盖项目自定义值）。不新增 `check` 项，仍 **16 PASS / 0 FAIL**。
+- **口径边界**：不新增研发阶段 / 工件 / 门禁；基线 29 文件 + 8 个外部文件不变，`opencode.jsonc` 配置项不变，npm 包仍 58 文件；不动 §3 流程、§4 权限、§5 交付门禁、2.7.0 L1 快速通道口径与 2.6.0 回传契约。§7 / §8 仍共用 `instructions` 注入链路，`check` 不逐条检测模型行为；正文每请求注入，本次约增 0.4k，收益目标由下一轮同口径用量数据验证，非承诺值。
+- **随包文档**：`docs/team-shell-output-discipline.md` 换用本次实测数据、补「怎么读下一轮数据」人工检查清单与三个基线指标（`read` 重读 8.03M / 每步前缀 ~150k / main 占比 67.4%）；`docs/team-context-handoff-discipline.md` 补会话收口触发与「病灶会转移」的诚实口径；三篇 `docs/` 配套版本与测试数同步；均不进基线 prompt、不安装到业务项目，不新增随包文件。
+- **版本同步**：`package.json` / `standard/openspec/openspec-version` / `examples/business-project/ai-standard.config.json` 与两处安装命令升到 2.8.0；README 版本图 / 目录树 / 项目级适配表 / §9 边界 / §10 测试数、基线 `standard/README.md`、CLI 输出文案术语同步。
+- **测试**：新增 2 个用例（§7 扩面与 §8.2 收口触发随基线生效、摘要与 main 定义同步、包仍 58 文件、check 仍 16 PASS；`tool_output` 放宽 / 非法值判 FAIL、更严值 PASS 且 `sync` 不覆盖、删配置可补齐），并同步 4 处既有断言（§7 标题与红线措辞），`npm test` 21/21 通过；`npm run pack:check` 58 文件。
+- **升级注意**：`npm install -D @team/ai-dev-standard@2.8.0 && npx ai-dev-standard sync && npx ai-dev-standard check`。`sync` 更新 `.ai-standard/agents-rules.md`、`.ai-standard/README.md`、`.opencode/agents/main.md` 与 `AGENTS.md` 托管区块摘要；无新增落盘基线文件，项目自定义内容与区块外内容不受影响；项目若曾放宽 `tool_output`，`check` 会 FAIL 且 `sync` 不覆盖，需手动改回。
+
 ## 2.7.0
 
 给 L1 补一套统一的「快速通道」减免口径，消除各 Skill / 标准对 L1 反向要求完整工件、三检查点 doc-sync、完整追溯链与人工文档合并的冲突；**不改流程顺序、不动红线、不新增阶段/工件/门禁/`check` 项**。
