@@ -376,7 +376,7 @@ test('§8 会话与上下文交接纪律随基线注入、与 §7 并列且不�
     });
     assert.equal(packed.status, 0, packed.stderr);
     const entries = JSON.parse(packed.stdout)[0].files.map((f) => f.path);
-    assert.equal(entries.length, 58);
+    assert.equal(entries.length, 63);
     for (const doc of ['docs/team-training-6.1-agent-roles.md', 'docs/team-shell-output-discipline.md', 'docs/team-context-handoff-discipline.md']) {
       assert.ok(entries.includes(doc), '随包文档缺失：' + doc);
     }
@@ -708,7 +708,7 @@ test('§7 工具结果纪律扩面与 §8.2 会话收口触发随基线生效且
       cwd: ROOT, encoding: 'utf8', maxBuffer: 10 * 1024 * 1024
     });
     assert.equal(packed.status, 0, packed.stderr);
-    assert.equal(JSON.parse(packed.stdout)[0].files.length, 58);
+    assert.equal(JSON.parse(packed.stdout)[0].files.length, 63);
 
     // 仍是 16 PASS / 0 FAIL，未新增 check 项
     const checked = JSON.parse(cli(['check', '--project', dir, '--json']).stdout);
@@ -755,5 +755,83 @@ test('tool_output 上限值被放宽或填坏时 check 判 FAIL，项目更严�
     assert.equal(cli(['sync', '--project', dir, '--force']).status, 0);
     assert.deepEqual(JSON.parse(fs.readFileSync(ocFile, 'utf8')).tool_output, { max_lines: 1200, max_bytes: 40960 });
     assert.equal(cli(['check', '--project', dir]).status, 0);
+  } finally { rmrf(dir); }
+});
+
+test('Optimization 独立分发：随包但不进公共基线、不注册团队 Skill、不影响 16 PASS', () => {
+  const dir = project();
+  try {
+    const opt = path.join(ROOT, 'optimization');
+    const skillFile = path.join(ROOT, 'skills', 'team-optimization', 'SKILL.md');
+    const files = [
+      'optimization/README.md',
+      'optimization/methods/token-analysis.md',
+      'optimization/methods/context-audit.md',
+      'optimization/templates/optimization-report.md',
+      'skills/team-optimization/SKILL.md'
+    ];
+    for (const rel of files) assert.ok(fs.existsSync(path.join(ROOT, rel)), '缺少：' + rel);
+
+    // 只在 files 白名单中分发，不落在 standard/ 内，也不注册为第 6 个团队 Skill
+    const meta = require('../package.json');
+    assert.ok(meta.files.includes('optimization/') && meta.files.includes('skills/'));
+    assert.equal(meta.aiDevStandard.skills.length, 5);
+    assert.ok(!meta.aiDevStandard.skills.includes('team-optimization'));
+    assert.ok(!fs.existsSync(path.join(ROOT, 'standard', 'optimization')));
+    assert.ok(!fs.existsSync(path.join(ROOT, 'standard', 'skills', 'team-optimization')));
+
+    // 随包分发：npm 包 58 → 63 文件，5 个新文件齐全
+    const packed = spawnSync('npm', ['pack', '--dry-run', '--json'], {
+      cwd: ROOT, encoding: 'utf8', maxBuffer: 10 * 1024 * 1024
+    });
+    assert.equal(packed.status, 0, packed.stderr);
+    const entries = JSON.parse(packed.stdout)[0].files.map((f) => f.path);
+    assert.equal(entries.length, 63);
+    for (const rel of files) assert.ok(entries.includes(rel), '发布包缺少：' + rel);
+
+    // 方法 / 模板 / Skill 的关键口径
+    const token = fs.readFileSync(path.join(opt, 'methods', 'token-analysis.md'), 'utf8');
+    assert.match(token, /只读原则/);
+    assert.match(token, /Cache Read/);
+    assert.match(token, /估算/);
+    assert.match(token, /不允许推测/);
+    assert.match(token, /前缀乘积模型/);
+    const audit = fs.readFileSync(path.join(opt, 'methods', 'context-audit.md'), 'utf8');
+    assert.match(audit, /七类上下文来源/);
+    assert.match(audit, /按会话切分/);
+    assert.match(audit, /不能仅凭内容重复就认定为浪费/);
+    assert.match(audit, /所有优化建议需要人工确认后才能实施/);
+    const tpl = fs.readFileSync(path.join(opt, 'templates', 'optimization-report.md'), 'utf8');
+    for (const h of ['## 1. 基本信息', '## 2. Token 消耗统计', '## 3. 上下文来源分析', '## 4. 问题清单', '## 5. 优化建议', '## 6. 优化验证']) {
+      assert.ok(tpl.includes(h), '报告模板缺少：' + h);
+    }
+    assert.match(tpl, /数据口径与可用性声明/);
+    assert.match(tpl, /人工确认门禁/);
+    const sk = fs.readFileSync(skillFile, 'utf8');
+    assert.match(sk, /name: team-optimization/);
+    assert.match(sk, /不是新的 SDD 开发阶段/);
+    assert.match(sk, /主动触发/);
+    assert.match(sk, /不允许自动修改正式团队规范/);
+    assert.match(sk, /所有优化建议需要人工确认后才能实施/);
+
+    // init 不安装到业务项目，基线哈希清单与 opencode.jsonc 不受影响
+    assert.equal(cli(['init', '--project', dir]).status, 0);
+    assert.ok(!fs.existsSync(path.join(dir, 'optimization')), 'optimization/ 不安装到业务项目');
+    assert.ok(!fs.existsSync(path.join(dir, 'skills')), 'skills/ 不安装到业务项目');
+    const state = JSON.parse(fs.readFileSync(path.join(dir, '.ai-standard', 'INSTALLED.json'), 'utf8'));
+    assert.equal(Object.keys(state.files).length, 29, '基线文件数不变');
+    for (const rel of Object.keys(state.files)) {
+      assert.ok(!rel.startsWith('optimization/') && !rel.startsWith('skills/team-optimization'), '基线清单不该含：' + rel);
+    }
+    for (const s of meta.aiDevStandard.skills) {
+      assert.ok(state.files['skills/' + s + '/SKILL.md'], '团队 Skill 仍在基线清单：' + s);
+    }
+    assert.ok(!fs.readFileSync(path.join(dir, 'opencode.jsonc'), 'utf8').includes('team-optimization'));
+
+    // 不新增 check 项：仍是 16 PASS / 0 FAIL
+    const checked = JSON.parse(cli(['check', '--project', dir, '--json']).stdout);
+    assert.equal(checked.summary.pass, 16);
+    assert.equal(checked.summary.fail, 0);
+    assert.equal(checked.summary.warn, 0);
   } finally { rmrf(dir); }
 });

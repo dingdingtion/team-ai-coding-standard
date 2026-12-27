@@ -3,7 +3,7 @@
 把《团队 AI 研发规范 V1.2》落地为**可通过 npm 包分发和安装的公共团队规范**。业务项目 `npm install` 后执行一条命令，即可获得 `AGENTS.md` 红线摘要（区块外可放项目自有内容）、由 OpenCode `instructions` 自动加载的完整规范正文、5 个团队 Skill、通用规则/技术标准、基于 OpenSpec 官方 fork 的 `team-spec-driven` 定制 Schema（4 份团队扩展工件模板）与校验脚本，以及接入完整性校验与 Git 门禁。
 
 ```text
-规范文档 V1.2  ──实现──▶  @team/ai-dev-standard@2.8.0  ──安装──▶  业务项目
+规范文档 V1.2  ──实现──▶  @team/ai-dev-standard@2.9.0  ──安装──▶  业务项目
                             (公共基线 + CLI)                    (.ai-standard/ + AGENTS.md)
 ```
 
@@ -47,10 +47,18 @@ ai-dev-standard/
 │       │   ├── schema.yaml          继承原生 instruction / apply，仅改 name 与 description
 │       │   └── templates/          4 份团队扩展工件模板
 │       └── scripts/               build-config.sh / check-schema.sh
+├── optimization/                ★ 独立诊断能力（随包分发，不进公共基线）
+│   ├── README.md                 功能定位、触发方式、使用说明
+│   ├── methods/                  token-analysis.md / context-audit.md
+│   └── templates/                optimization-report.md
+├── skills/
+│   └── team-optimization/SKILL.md  主动触发的分析 Skill（不注册为团队 Skill）
 ├── test/smoke.test.js            端到端自动化验证
 ├── docs/                        3 份团队宣贯文档（随包分发，不安装到业务项目）
 └── examples/                     业务项目接入示例
 ```
+
+> `optimization/` 与 `skills/` 通过 `package.json` 的 `files` 白名单随包分发，**不在 `standard/` 内**：不进入 `INSTALLED.json` 基线哈希清单、不由 `init` / `sync` 安装到业务项目、不注册进 `opencode.jsonc` 的 `skills` / `instructions`、不增加每请求固定前缀。详见 `optimization/README.md`。
 
 定制 Schema 由 `openspec schema fork spec-driven team-spec-driven` 生成：`schema.yaml` 完整继承原生的 artifact `instruction` 与 `apply` 段（**不重写流转引擎**），仅 `name` / `description` 与 `templates/` 4 份模板为团队扩展内容。落点必须是 `<项目>/openspec/schemas/team-spec-driven/`，原生 CLI 按「项目本地 → 用户级 → 包内置」顺序解析。
 
@@ -58,7 +66,7 @@ ai-dev-standard/
 
 ```bash
 # 1. 安装（建议锁定版本，或在内部 registry 发布）
-npm install -D @team/ai-dev-standard@2.8.0
+npm install -D @team/ai-dev-standard@2.9.0
 
 # 2. 首次接入：把规范装进项目
 npx ai-dev-standard init
@@ -200,7 +208,7 @@ CI 与独立 Review Agent 职责独立，两者均通过才能满足合入条件
 ### 8.1 版本与文档同步（发布前）
 
 1. 修改 `standard/` 下的公共基线内容（规则、Skill、OpenSpec 配置、脚本、定制 Schema 与 4 份模板）。升级 `@fission-ai/openspec` 时须重新 `openspec schema fork spec-driven team-spec-driven`，把新版 `instruction` 合并回 `schema.yaml`，团队模板改动单独保留。
-2. **升版本，同步四处**：`package.json` 的 `version`、`standard/openspec/openspec-version`、`examples/business-project/ai-standard.config.json` 的 `version`，以及 `README.md` / `examples/business-project/README.md` 中的 `npm install -D @team/ai-dev-standard@X.Y.Z`。若新增随包文件，同步 `package.json` 的 `files`（当前包含 `docs/`）。
+2. **升版本，同步四处**：`package.json` 的 `version`、`standard/openspec/openspec-version`、`examples/business-project/ai-standard.config.json` 的 `version`，以及 `README.md` / `examples/business-project/README.md` 中的 `npm install -D @team/ai-dev-standard@X.Y.Z`。若新增随包文件，同步 `package.json` 的 `files`（当前包含 `docs/` / `optimization/` / `skills/`）。
 3. 在 `CHANGELOG.md` 顶部新增版本条目：变更内容、升级注意、以及尚未完成的规范前提（如 V1.2 §6.1 条文修订）。
 4. 涉及角色/规则/流程变更时，同步 `standard/AGENTS.md`、基线 README/INDEX、`common/standards`、`openspec/schemas/team-spec-driven/templates/`、`examples/` 与 `docs/` 随包文档的口径；历史版本陈述保留为事实，只改「配套版本 / 升级命令 / 包文件数」等当前值。
 5. 跑 `npm test` 与 `npm run pack:check`（见 §10），确认用例全过、分发文件数与文件清单符合预期。
@@ -242,7 +250,7 @@ npx ai-dev-standard sync --project <旧项目>
 npx ai-dev-standard check --project <旧项目>
 ```
 
-核对 `INSTALLED.json` 的 `version` 与 `externalFiles`、`ai-standard.config.json` 的 `version` / `opencode.agents`、`.opencode/agents/` 文件列表；有基线增删时确认 `sync` 自动删除旧文件、补装新文件符合预期（`externalRemoved` 按哈希保护，项目私改过旧基线文件会拒绝执行，需人工还原或 `--force`）。随包 `docs/` 只在 `node_modules/@team/ai-dev-standard/docs/`，不应出现在业务项目目录。
+核对 `INSTALLED.json` 的 `version` 与 `externalFiles`、`ai-standard.config.json` 的 `version` / `opencode.agents`、`.opencode/agents/` 文件列表；有基线增删时确认 `sync` 自动删除旧文件、补装新文件符合预期（`externalRemoved` 按哈希保护，项目私改过旧基线文件会拒绝执行，需人工还原或 `--force`）。随包 `docs/` / `optimization/` / `skills/` 只在 `node_modules/@team/ai-dev-standard/` 内，不应出现在业务项目目录。
 
 ### 8.5 业务项目升级
 
@@ -258,11 +266,12 @@ npx ai-dev-standard check --project <旧项目>
 - 原生 `spec-driven` 由 `@fission-ai/openspec` 提供（本包通过业务项目 devDependency 锁定并安装）；本包分发其官方 fork 出的项目本地 Schema 与 4 份模板，不重写流转引擎；`check-schema.sh` 负责「Schema 结构 + 工件格式」两道校验。OpenCode 运行时同样由项目侧提供。
 - 本包提供 `AGENTS.md` 摘要、`.ai-standard/agents-rules.md` 完整正文、3 个 OpenCode Agent 定义、Skill、OpenSpec 项目配置模板与校验脚本，不代替 Confluence、GitLab、CI 与人工决策。Agent 定义按 OpenCode V2 格式（`.opencode/agents/*.md` + `opencode.jsonc`），`model` 由项目会话继承；Skill 文件保留在 `.ai-standard/skills/`，通过 `opencode.jsonc` 的 `skills` 数组注册给 OpenCode，不复制成第二份基线。OpenCode **不会**解析 AGENTS.md 内的文件引用，因此完整规范必须通过 `instructions` 数组注册，由运行时自动注入上下文；项目根 AGENTS.md 只保留红线摘要，业务内容写在区块外。`tool_output` 由 `init`/`sync` 写入 `opencode.jsonc` 作为平台兜底上限，仅防偶发失控；工具结果纪律由 `agents-rules.md` §7 通过 `instructions` 注入，覆盖命令输出、文件读取、外部检索与 Skill 结果，三层分工与工具能力背景见随包 `docs/team-shell-output-discipline.md`（不进基线 prompt）。并列的 §8「会话与上下文交接纪律」管上下文的**输入侧污染**（权威来源准入、交接最小集、压缩/恢复/跨阶段时的会话收口触发、禁止跨会话继承、派单输入白名单），§7 管**长度侧累积**，两者互补、不得互相替代；两侧分工见随包 `docs/team-context-handoff-discipline.md`。
 - 不自动修改 Confluence 正式内容；文档同步遵循「新增章节、人工审核、人工合并」。
+- **Optimization 是独立诊断能力，不是新的 SDD 阶段**：`optimization/`（方法、模板、说明）与 `skills/team-optimization/SKILL.md` 随包分发但不进公共基线，仅由开发人员主动加载触发，用于分析 Token 消耗、上下文来源合理性与 Agent 执行效率并输出 Markdown 报告。它不修改 OpenSpec Schema 与阶段依赖、不改变 Proposal / Specs / Tasks / Verify / Archive 流程、不新增阶段 / 工件 / 门禁 / `check` 项、不要求日常 Agent 自动加载；对每请求固定前缀与 `check` 16 PASS 零影响。优先复用 OpenCode 本地 Session 数据与既有 Usage Lens 分析能力，不重复开发 Token 统计能力；区分真实统计与估算、不可用指标明确标记、不把 Cache Read 直接认定为浪费。**只提供分析和修改建议，所有优化建议需人工确认后才能实施**。详见 `optimization/README.md`。
 
 ## 10. 本地验证
 
 ```bash
-npm test            # 21 个端到端用例：init/check/status/sync/check-commit/hooks/check-schema/agents/Skill 注册/规范指令/工具输出上限/会话交接纪律/MCP 与依赖/CLI 安装预检/升级迁移/定制 Schema/L1 快速通道口径/发布包边界/工具结果纪律扩面/上限值校验
+npm test            # 22 个端到端用例：init/check/status/sync/check-commit/hooks/check-schema/agents/Skill 注册/规范指令/工具输出上限/会话交接纪律/MCP 与依赖/CLI 安装预检/升级迁移/定制 Schema/L1 快速通道口径/发布包边界/工具结果纪律扩面/上限值校验/Optimization 独立分发边界
 npm run pack:check  # 确认 npm 包分发文件
 ```
 

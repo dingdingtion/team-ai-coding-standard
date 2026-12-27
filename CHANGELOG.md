@@ -1,5 +1,18 @@
 # Changelog
 
+## 2.9.0
+
+新增 **Optimization 独立诊断能力**：把此前零散的 usage-lens 用量诊断沉淀为随包分发、按需加载的分析方法、报告模板与 `team-optimization` Skill；**不是新的 SDD 开发阶段**，不改动公共基线、流程与门禁。
+
+- **问题**：2026-12-24 至 12-25 的用量诊断一直以人工方式下钻 `opencode.db` 与 usage-lens 报告，口径（真实统计 / 估算、按会话切分重复、cache 不等于浪费、杠杆排序）只留在线下分析里，无法复用与交接；而把诊断能力注册为常驻团队 Skill 会让 `core/skill-guidance` 多出目录项，给每一次日常请求增加固定前缀，与「降低 Token 消耗」的目标相反。需要一个**独立、按需加载、有统一口径和报告模板**的持续改进机制。
+- **新增能力**（5 个随包文件）：`optimization/README.md`（功能定位、触发方式、使用说明、与基线的关系）；`optimization/methods/token-analysis.md`（数据源三层、真实统计 vs 估算、前缀乘积模型与缓存判定、八类异常信号、中间产物契约）；`optimization/methods/context-audit.md`（七类上下文来源逐项六字段审计、必要性四档、三类重复不得混算、Agent 执行效率、七类建议分类与优先级、输出契约）；`optimization/templates/optimization-report.md`（六段结构 + 数据口径与可用性声明 + 人工确认门禁）；`skills/team-optimization/SKILL.md`（输入、8 步执行流程、10 条实现约束、输出契约、与 SDD 链路互不调用）。
+- **分发形态与口径边界**：`package.json` 的 `files` 新增 `optimization/` 与 `skills/`，随 npm 包分发但**不落在 `standard/` 内** —— 不进入 `INSTALLED.json` 基线哈希清单、不由 `init` / `sync` 安装到业务项目、不注册为第 6 个团队 Skill（`aiDevStandard.skills` 仍 5 个）、不写进 `opencode.jsonc` 的 `skills` / `instructions`、不进 `AGENTS.md` 摘要与 `agents-rules.md` 正文。因此对每请求固定前缀（`core/skill-guidance` 目录项）**零影响**。不新增阶段 / 工件 / 门禁 / `check` 项，新装项目仍是 **16 PASS / 0 FAIL**；基线 29 文件 + 8 个外部文件不变，`opencode.jsonc` 配置项不变；npm 包 **58 → 63 文件**。
+- **方法口径**：V1.0 只实现主动触发；优先支持单次 Session 与单个 REQ。优先复用 OpenCode 本地 Session 数据（`~/.local/share/opencode/opencode.db` 只读）与既有 Usage Lens 报告，不重复开发 Token 统计能力、不新增统计脚本。对无法获取的指标（Reasoning Token、各阶段分布、REQ/Agent/阶段关联）明确标记 `N/A` / 数据缺失，**不允许推测**；真实统计与估算分列，估算须注明方法与偏差；**不把 Cache Read 直接认定为浪费**，重复按会话切分且不能仅凭重复认定浪费；所有优化建议需人工确认后才能实施，不允许自动修改正式团队规范。
+- **触发方式**：开发人员通过宿主 Skill 加载、临时注册到项目配置或人工执行三种方式主动启动 `team-optimization`；定期触发、异常触发与流程变更回归分析留待后续版本。报告属诊断产物，不写入 `.ai-standard/` 与 OpenSpec 工件目录，建议放项目自有评审/度量位置。
+- **版本同步**：`package.json` / `standard/openspec/openspec-version` / `examples/business-project/ai-standard.config.json` 与两处安装命令升到 2.9.0；README 版本图 / 目录树 / 发布同步清单 / §9 边界 / §10 测试数、三篇 `docs/` 配套版本与检查清单同步到 2.9.0 / 63 文件 / 22 用例；历史版本陈述保留为事实。
+- **测试**：新增 1 个用例（Optimization 随包分发且文件齐全、不进 `standard/` 与基线哈希、`skills` 数组仍 5 个、`check` 仍 16 PASS、方法与模板口径完整），并把两处包文件数断言 58 → 63；`npm test` 22/22 通过；`npm run pack:check` 63 文件。
+- **升级注意**：`npm install -D @team/ai-dev-standard@2.9.0 && npx ai-dev-standard sync && npx ai-dev-standard check`。`sync` 只同步 `standard/openspec/openspec-version` 的版本号与 `AGENTS.md` 托管区块（版本号驱动），**无新增落盘基线文件**；Optimization 内容只出现在 `node_modules/@team/ai-dev-standard/optimization/` 与 `.../skills/`，不出现在业务项目目录；项目自定义内容与区块外内容不受影响。
+
 ## 2.8.0
 
 把 §7 从「命令输出纪律」扩为「工具结果纪律」，覆盖实测中最大的上下文增量来源；§8.2 补会话收口触发，`check` 的 `tool_output` 项从存在性加严到值有效；不新增阶段、工件、门禁与 `check` 项。
