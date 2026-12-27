@@ -1,6 +1,6 @@
 {
   "name": "@team/ai-dev-standard",
-  "version": "2.9.0",
+  "version": "2.10.0",
   "description": "团队 AI 研发规范公共基线，通过 npm 包分发并安装到业务项目",
   "keywords": [
     "ai-dev-standard",
@@ -25,6 +25,7 @@
     "docs/",
     "optimization/",
     "skills/",
+    "context-management/",
     "README.md",
     "CHANGELOG.md"
   ],

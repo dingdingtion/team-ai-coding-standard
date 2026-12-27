@@ -1,7 +1,7 @@
 {
   "$comment": "示例：项目既有 Git Hook 要求 User Story ID + 既有提交规范时的适配配置。由 npx ai-dev-standard init 生成后可按需调整。",
   "package": "@team/ai-dev-standard",
-  "version": "2.9.0",
+  "version": "2.10.0",
   "specDocVersion": "V1.2",
   "baselineDir": ".ai-standard",
   "overlayDir": ".ai-standard/local",

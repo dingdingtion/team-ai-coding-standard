@@ -1,0 +1,22 @@
+{
+  "name": "@team/opencode-context-management",
+  "version": "1.0.0",
+  "description": "Context Management V1.0 for @team/ai-dev-standard: stage completion handoff and session management (opt-in OpenCode plugin)",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./index.js"
+  },
+  "files": [
+    "index.js",
+    "package.json"
+  ],
+  "peerDependencies": {
+    "@opencode/plugin": ">=2.5.0"
+  },
+  "peerDependenciesMeta": {
+    "@opencode/plugin": {
+      "optional": true
+    }
+  }
+}
