@@ -1,7 +1,7 @@
 # Context Management V1.0
 
 > 随 `@team/ai-dev-standard` 分发于 `context-management/`；**独立模块，不是新的 SDD 阶段**。
-> 配套版本 `@team/ai-dev-standard@2.10.0`。OpenCode 运行时侧按 **V2 插件 API（本机 2.6.7）** 实现，仅 **opt-in** 启用。
+> 配套版本 `@team/ai-dev-standard@2.10.1`。OpenCode 运行时侧按 **V2 插件 API（本机 2.6.7）** 实现，仅 **opt-in** 启用；**REQ ID / Confluence URL 与版本 / Change ID 均为流程产物，运行时从权威工件自动解析，无需在 `opencode.jsonc` 手配**。
 
 ## 1. 解决什么问题
 
@@ -20,6 +20,7 @@ context-management/
 │   ├── new-session-policy.md        默认主策略
 │   └── compaction-policy.md        兜底策略
 ├── cli/                             纯 Node CJS，无新依赖
+│   ├── trace.js                     追溯锚现场解析（openspec list + proposal.md，零配置）
 │   ├── stage-status.js              权威事实判定 + eventKey + 工件指纹
 │   ├── handoff.js                   模板渲染 / 解析 / 双哈希校验 / 最小集 / 确定性摘要
 │   ├── persist.js                   阶段产物持久化与追溯索引
@@ -30,25 +31,26 @@ context-management/
     └── index.js
 ```
 
-## 3. 启用方式（opt-in）
+## 3. 启用方式（opt-in，零需求配置）
 
-插件**不注册进 `opencode.jsonc` 的团队配置项、不由 `init` / `sync` 安装**。需要时由项目显式在 `opencode.jsonc` 的 `plugins` 中加入本地插件目录：
+插件**不注册进 `opencode.jsonc` 的团队配置项、不由 `init` / `sync` 安装**。需要时由项目在 `opencode.jsonc` 的 `plugins` 中加入本地插件目录，**不需要填写任何 REQ / Change / Confluence 信息**：
 
 ```jsonc
 {
   "plugins": [
-    {
-      "package": "./node_modules/@team/ai-dev-standard/context-management/plugin",
-      "options": {
-        "reqId": "REQ-20261227-001",
-        "changeId": "demo-change",
-        "defaultStrategy": "new-session",
-        "deterministicCompaction": true
-      }
-    }
+    "./node_modules/@team/ai-dev-standard/context-management/plugin"
   ]
 }
 ```
+
+改完后执行 `opencode service restart` 使后台服务重新加载插件。每次阶段完成事件现场解析追溯锚（`cli/trace.js`）：
+
+| 字段 | 权威来源 | 说明 |
+|---|---|---|
+| `changeId` | `openspec list --json` 的活跃 Change | 0 个 → `BLOCKED` 静默等待（流程尚未进入 Proposal 或已归档）；多个 → 按各 `proposal.md` 必填 `REQ ID` 唯一匹配，否则要求显式消歧；**不按 mtime 猜目录、不回溯归档** |
+| `reqId` / `confluenceUrl` / `confluenceVersion` | 对应 `proposal.md`「追溯与需求信息」必填行 | 与 `requirement-fetch` 从 Confluence MCP 获取的结果同源；每项出处带 `proposal.md` 路径 + sha256 |
+
+`options` 仅用于**例外覆盖与多 Change 消歧**（如 `defaultStrategy`、`deterministicCompaction`、`projectRoot`、`changeId`、`reqId`、`confluenceVersion`），不作为常规必需输入；不调 Confluence MCP、不调模型、不读聊天记录或会话摘要。
 
 未启用时**零影响**：不注册 hook、不订阅事件、不写文件、不改任何运行时配置。插件**自包含、无需 npm install**：可解析到 `@opencode/plugin` 时走官方 `Plugin.define`，否则用等价实现（已核对 SDK 2.5.0 的 `define` 为 identity，OpenCode 只消费 default export 的 `{ id, setup }`）；团队规范包本身不新增运行时依赖。
 
@@ -56,6 +58,7 @@ context-management/
 
 ```
 ctx.event.subscribe(session.execution.succeeded / session.idle / session.tool.success / filesystem.changed)
+  → cli/trace.js：openspec list --json + proposal.md 必填行（追溯锚现场解析，零配置）
   → cli/stage-status.js：openspec status --json + 依赖 + 工件产物 + 门禁结论（决定性判据）
   → 未 PASS 或 eventKey 已处理：不动作
   → buildHandoff + validateHandoff（模板第 0–6 节、ruleAnchorHash / handoffHash）
@@ -79,14 +82,14 @@ ctx.event.subscribe(session.execution.succeeded / session.idle / session.tool.su
 ## 6. CLI 用法（可人工复现，不依赖插件）
 
 ```sh
-npx ai-dev-standard context status --project . --change demo-change --stage specs --json
-npx ai-dev-standard context handoff --project . --req REQ-20261227-001 --change demo-change \
-  --stage specs --confluence-url https://.../wiki/REQ-001 --confluence-version v3
+npx ai-dev-standard context trace --project . --json                     # 现场解析追溯锚（零配置，可先自查）
+npx ai-dev-standard context status --project . --stage specs --json       # 阶段完成检查（自动解析 Change）
+npx ai-dev-standard context handoff --project . --stage specs             # 生成并持久化 Handoff
 npx ai-dev-standard context validate --file .ai-standard/local/context/.../handoff.md
 npx ai-dev-standard context plan --file <handoff.md> [--strategy compaction]
 ```
 
-`handoff` 在未提供 Confluence URL / 版本时会判 `BLOCKED`（追溯锚必填，不得编造）；`plan` 只输出执行计划 JSON，不直接操作 OpenCode Session。
+`--change` / `--req` / `--confluence-url` / `--confluence-version` 均为可选显式覆盖；无活跃 Change 或 `proposal.md` 追溯行缺失时判 `BLOCKED`（不得编造）；`plan` 只输出执行计划 JSON，不直接操作 OpenCode Session。
 
 ## 7. 边界（需求 9 / 10）
 

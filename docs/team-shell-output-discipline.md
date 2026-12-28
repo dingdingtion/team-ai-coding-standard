@@ -1,7 +1,7 @@
 # 工具结果纪律：三层防线与「写进规范」的理由
 
 > 随 `@team/ai-dev-standard` 分发于 `docs/`，**不安装到业务项目**。
-> 配套版本：`@team/ai-dev-standard@2.10.0`；工具能力陈述核对日期：2026-12-23。
+> 配套版本：`@team/ai-dev-standard@2.10.1`；工具能力陈述核对日期：2026-12-23。
 > 强制约束正文在 `.ai-standard/agents-rules.md` §7（由 `opencode.jsonc` 的 `instructions` 自动注入）；本文是背景与宣贯材料，**不进基线 prompt**。
 > 姊妹篇：`docs/team-context-handoff-discipline.md`（§8 会话与上下文交接纪律）。§7 管上下文的**长度侧累积**，§8 管**输入侧污染**，两者并列互补。
 
@@ -86,7 +86,7 @@ OpenCode 的 `tool_output.max_lines` / `max_bytes` 分别限制一次工具结�
 
 ## 6. 宣贯检查清单
 
-- [ ] 业务项目升级到 2.10.0 并执行 `npx ai-dev-standard sync && npx ai-dev-standard check`（16 PASS / 0 FAIL）。
+- [ ] 业务项目升级到 2.10.1 并执行 `npx ai-dev-standard sync && npx ai-dev-standard check`（16 PASS / 0 FAIL）。
 - [ ] 确认子会话结论回传不受 `tool_output` 截断，长报告由 Main 落盘切片读取（§7.4 / §8.4）。
 - [ ] 确认 `opencode.jsonc` 含 `instructions` 与有效的 `tool_output`，且 `AGENTS.md` 托管区块含工具结果纪律与会话交接纪律两行摘要。
 - [ ] 团队内统一「先落盘、再切片、不重跑」的命令行习惯，并推广到文件读取与外部检索；Code Review 关注是否有裸跑全量测试、不分段读大文件、重复读同一区间、无范围检索。

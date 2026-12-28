@@ -1,6 +1,4 @@
 import { createRequire } from "node:module"
-import fs from "node:fs"
-import path from "node:path"
 
 const require = createRequire(import.meta.url)
 const cm = require("../cli/index.js")
@@ -30,28 +28,9 @@ function log(...args) {
   console.log(LOG, ...args)
 }
 
-function detectChange(projectRoot) {
-  const dir = path.join(projectRoot, "openspec", "changes")
-  if (!fs.existsSync(dir)) return null
-  const entries = fs.readdirSync(dir, { withFileTypes: true })
-    .filter((e) => e.isDirectory())
-    .map((e) => ({ name: e.name, time: fs.statSync(path.join(dir, e.name)).mtimeMs }))
-    .sort((a, b) => b.time - a.time)
-  return entries.length ? entries[0].name : null
-}
-
-/** 活跃上下文只从配置与已落盘的追溯索引读取，不从聊天记录 / 会话摘要推断 */
+/** 活跃追溯锚在每次事件现场从权威工件解析；options 仅作显式覆盖与多 Change 消歧 */
 function activeContext(projectRoot, options) {
-  const index = cm.persist.readIndex(projectRoot)
-  const last = index.entries.length ? index.entries[index.entries.length - 1] : null
-  return {
-    reqId: options.reqId || (last && last.reqId) || null,
-    changeId: options.changeId || (last && last.changeId) || detectChange(projectRoot),
-    level: options.level || "L2",
-    confluenceUrl: options.confluenceUrl || null,
-    confluenceVersion: options.confluenceVersion || null,
-    decisionSection: options.decisionSection || null
-  }
+  return cm.trace.resolveTrace({ projectRoot, options })
 }
 
 async function executePlan(ctx, plan, sessionID, projectRoot) {
@@ -79,8 +58,8 @@ async function executePlan(ctx, plan, sessionID, projectRoot) {
 async function checkStageCompletion(ctx, ctxInfo, sessionID, forceCompaction) {
   const { projectRoot, options } = ctxInfo
   const active = activeContext(projectRoot, options)
-  if (!active.reqId || !active.changeId) {
-    log("BLOCKED: 未配置 reqId / changeId，且不从会话内容推测；跳过交接")
+  if (active.conclusion !== "PASS") {
+    log("BLOCKED: 追溯锚解析失败：", (active.reasons || []).join("；"), "；跳过交接")
     return
   }
   const stages = cm.stageStatus.stagesForLevel(active.level)
@@ -138,6 +117,7 @@ export default define({
       if (options.deterministicCompaction !== false) {
         await ctx.session.hook("compaction", (event) => {
           const active = activeContext(projectRoot, options)
+          if (active.conclusion !== "PASS") return
           const latest = cm.persist.readLatestHandoff(projectRoot, active.reqId, active.changeId)
           if (!latest) return
           const check = cm.handoff.validateHandoff(latest.text)
@@ -157,6 +137,7 @@ export default define({
           const sessionID = event.data && event.data.sessionID
           if (event.type === "session.compaction.ended") {
             const active = activeContext(projectRoot, options)
+            if (active.conclusion !== "PASS") continue
             const latest = cm.persist.readLatestHandoff(projectRoot, active.reqId, active.changeId)
             if (latest && event.data && typeof event.data.text === "string") {
               const check = cm.session.validateCompactionSummary(event.data.text, latest.text)

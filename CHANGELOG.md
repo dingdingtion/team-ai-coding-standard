@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.10.1
+
+修复 **Context Management V1.0 追溯锚手配问题**：REQ ID、Confluence URL/版本、OpenSpec Change 都是研发流程产物，不是 OpenCode 启动配置；2.10.0 要求在 `opencode.jsonc` 的 `plugins[].options` 手配这些字段，与 §0 / §8.1「权威来源是 Confluence 与 OpenSpec 工件」及 `main.md` 的流程时序（Change 在 Proposal 阶段才由 `openspec new change` 创建）冲突，导致每换一个 REQ 都要改配置并重启服务。
+
+- **新增**：`context-management/cli/trace.js` 的 `resolveTrace()`，在每次阶段完成事件现场解析追溯锚——`changeId` 来自 `openspec list --json` 的活跃 Change（0 个 → `BLOCKED` 静默等待，不猜测、不回溯归档；多个 → 按各 `proposal.md` 必填 `**REQ ID**` 行唯一匹配，否则要求显式消歧），`reqId` / `confluenceUrl` / `confluenceVersion` 来自对应 `proposal.md`「追溯与需求信息」必填行（与 `requirement-fetch` 从 Confluence MCP 获取的结果同源），每项出处带 `proposal.md` 路径 + sha256。**废弃 `plugin/index.js` 中按 mtime 猜目录的 `detectChange()`**。
+- **接入**：`plugin/index.js` 的 `activeContext()`（含 `compaction` hook 与 `session.compaction.ended` 分支）与 `cli/index.js` 的 `runStageCompletion()` 共用 `resolveTrace()`；`options` 仅作显式覆盖与多 Change 消歧，不再作为常规必需输入；不调 Confluence MCP、不调模型、不读聊天记录或会话摘要。
+- **CLI**：新增 `ai-dev-standard context trace`（零配置自查追溯锚）；`context status` / `context handoff` 支持自动解析 Change 与追溯锚，`--change` / `--req` / `--confluence-url` / `--confluence-version` 改为可选显式覆盖。
+- **启用方式**：`opencode.jsonc` 只需 `"plugins": ["./node_modules/@team/ai-dev-standard/context-management/plugin"]`，改后 `opencode service restart`。已按 2.10.0 手配的项目可删除 `options` 中的四项需求字段（策略项如 `defaultStrategy`、`deterministicCompaction` 可保留）。
+- **边界与版本**：不改 OpenSpec Schema / 阶段依赖 / 3 Agent / 5 Skill / `AGENTS.md` / `check` 16 项 / 基线 29 + 外部 8；包 76 → 77 文件；四处版本与三篇 `docs/` 配套版本、测试数 23 → 24 同步；`npm test` 24/24，`npm run pack:check` 77 文件。
+
 ## 2.10.0
 
 新增 **Context Management V1.0**：把 2.9.0 Optimization 诊断出的「阶段换会话 + 交接产物复用」杠杆工程化为**独立、可选、旁挂式**运行时能力；默认 New Session 为主、Compaction 兜底。**不是新的 SDD 阶段**，不修改 OpenSpec Schema 与阶段依赖、不影响现有自动化 AI Coding 流程。

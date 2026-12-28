@@ -1,6 +1,6 @@
 # V1.2 §6.1 修订 · 团队培训口径说明
 
-> **配套版本**：`@team/ai-dev-standard@2.10.0`（本说明随包分发于 `docs/`）
+> **配套版本**：`@team/ai-dev-standard@2.10.1`（本说明随包分发于 `docs/`）
 > **适用范围**：团队 AI 研发规范 V1.2 §6.1「Agent 职责」的修订宣贯，以及业务项目从 2.0.4 升级到 2.1.0 及以上后的行为对齐
 > **文档性质**：宣讲与答疑的统一口径，不是规范条文本身。**V1.2 §6.1 正式条文修订仍为待办**，本说明用于在新条文定稿前统一团队说法与执行方式。
 
@@ -127,8 +127,8 @@ coder 侧新增两条纪律：**不超出 Main 指定的实现范围**（范围�
 
 ## 8. 落地与升级状态
 
-- **配套版本**：`@team/ai-dev-standard@2.10.0`（76 文件；含本说明、工具结果纪律与会话交接纪律宣贯文档，以及独立分发的 Optimization 诊断能力与 Context Management V1.0）；基线 29 文件 + 8 个外部文件不变；`npm test` 23/23 通过。
-- **升级命令**：`npm install -D @team/ai-dev-standard@2.10.0 && npx ai-dev-standard sync && npx ai-dev-standard check`。
+- **配套版本**：`@team/ai-dev-standard@2.10.1`（77 文件；含本说明、工具结果纪律与会话交接纪律宣贯文档，以及独立分发的 Optimization 诊断能力与 Context Management V1.0）；基线 29 文件 + 8 个外部文件不变；`npm test` 24/24 通过。
+- **升级命令**：`npm install -D @team/ai-dev-standard@2.10.1 && npx ai-dev-standard sync && npx ai-dev-standard check`。
 - **规范加载方式**：项目根 `AGENTS.md` 的托管区块只保留红线摘要，业务内容写在区块外；完整正文在 `.ai-standard/agents-rules.md`，由 `opencode.jsonc` 的 `instructions` 自动加载（OpenCode 不解析 AGENTS.md 内的文件引用），`check` 校验注册，缺失判 FAIL。
 - **自动迁移**：`sync` 会自动删除哈希未变的 `frontend.md` / `backend.md`、补装 `coder.md`，同步 `ai-standard.config.json` 的 `version` 与 `opencode.agents`，更新 `AGENTS.md` 托管区块；实测 2.0.4 → 2.1.0 全流程通过。
 - **人工介入场景**：项目若私自改过 `frontend.md` / `backend.md`，`sync` 会按既有逻辑拒绝执行，需人工 `git checkout` 还原或加 `--force` 用包内基线覆盖。
@@ -156,7 +156,7 @@ coder 侧新增两条纪律：**不超出 Main 指定的实现范围**（范围�
 - [ ] **V1.2 §6.1 正式条文修订**：采用第 2.1 节建议稿，把「按技术栈分工」改为「按变更范围派单」，四角色改为三角色。
 - [ ] 同步《团队 AI 研发规范 V1.2》中其它涉及四角色、前后端分工的章节与图示。
 - [ ] 团队培训材料、入职文档、宣讲 PPT 中的旧角色名与四轨 tasks 表述替换。
-- [ ] 各业务项目完成 2.10.0 升级并确认 `check` 为 16 PASS / 0 FAIL。
+- [ ] 各业务项目完成 2.10.1 升级并确认 `check` 为 16 PASS / 0 FAIL。
 - [ ] 收集并行派单的实际反馈，复核「建议并发 ≤ 3」是否需要调整。
 
 > 口径统一原则：**对外只说"三角色、按范围派单、两条红线不变"**，技术实现细节（OpenCode 运行时机制、哈希清单、externalFiles 数量）不进培训主叙事，需要时引用 `README.md` §4.1 与 `CHANGELOG.md` 2.1.0 条目。

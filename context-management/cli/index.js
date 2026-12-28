@@ -2,6 +2,7 @@
 
 /** Context Management V1.0 编程式入口（CJS；插件侧用 createRequire 引入）。 */
 const stageStatus = require('./stage-status');
+const trace = require('./trace');
 const handoff = require('./handoff');
 const persist = require('./persist');
 const session = require('./session');
@@ -21,30 +22,49 @@ function nextEntryFor(stage, changeId) {
  */
 function runStageCompletion(input) {
   const projectRoot = require('path').resolve(input.projectRoot || process.cwd());
+  // 追溯锚默认从权威工件现场解析；仅当四项全部显式给出时才跳过解析（人工复现/脚本覆盖）
+  const explicit = Boolean(input.reqId && input.changeId && input.confluenceUrl && input.confluenceVersion);
+  let resolved = null;
+  if (!explicit) {
+    resolved = trace.resolveTrace({
+      projectRoot,
+      options: {
+        reqId: input.reqId, changeId: input.changeId,
+        confluenceUrl: input.confluenceUrl, confluenceVersion: input.confluenceVersion,
+        decisionSection: input.decisionSection, level: input.level
+      }
+    });
+    if (resolved.conclusion !== 'PASS') {
+      return { conclusion: 'BLOCKED', trace: resolved, reason: '追溯锚解析失败：' + resolved.reasons.join('；') };
+    }
+  }
+  const reqId = explicit ? input.reqId : resolved.reqId;
+  const changeId = explicit ? input.changeId : resolved.changeId;
+  const level = input.level || (resolved && resolved.level) || 'L2';
+
   const status = stageStatus.stageStatus({
-    projectRoot, change: input.changeId, stage: input.stage,
-    level: input.level, evidenceFile: input.evidenceFile
+    projectRoot, change: changeId, stage: input.stage,
+    level, evidenceFile: input.evidenceFile
   });
   if (status.conclusion !== 'PASS') {
-    return { conclusion: status.conclusion, stageStatus: status, reason: '阶段完成检查未通过，不触发交接与 Session 管理' };
+    return { conclusion: status.conclusion, stageStatus: status, trace: resolved, reason: '阶段完成检查未通过，不触发交接与 Session 管理' };
   }
 
-  const changeId = input.changeId || status.change || 'no-change';
   const decision = session.decideStrategy(input.strategyOptions || {});
   const artifactHashes = persist.artifactHashesFromStatus(projectRoot, status);
   const key = stageStatus.eventKey({
-    reqId: input.reqId, change: changeId, stage: input.stage,
+    reqId, change: changeId, stage: input.stage,
     artifactFingerprint: status.artifactFingerprint
   });
 
   const text = handoff.buildHandoff({
-    reqId: input.reqId,
-    confluenceUrl: input.confluenceUrl,
-    confluenceVersion: input.confluenceVersion,
-    decisionSection: input.decisionSection,
+    reqId,
+    confluenceUrl: explicit ? input.confluenceUrl : resolved.confluenceUrl,
+    confluenceVersion: explicit ? input.confluenceVersion : resolved.confluenceVersion,
+    decisionSection: explicit ? input.decisionSection : resolved.decisionSection,
     changeId,
     schema: input.schema || 'team-spec-driven',
-    level: input.level || 'L2',
+    level,
     stage: input.stage,
     fromStage: input.stage,
     toStage: NEXT_ARTIFACT[input.stage] || 'N/A',
@@ -65,18 +85,18 @@ function runStageCompletion(input) {
     scope: input.scope,
     forbidden: input.forbidden,
     nextEntry: input.nextEntry || nextEntryFor(input.stage, changeId),
-    sources: (status.sources || []).concat(input.sources || []),
+    sources: (status.sources || []).concat(resolved ? resolved.sources : [], input.sources || []),
     conclusion: 'PASS',
     note: '本交接产物由权威来源确定性生成；压缩或摘要不得改写第 1 / 2 节。'
   });
 
   const check = handoff.validateHandoff(text);
   if (check.conclusion !== 'PASS') {
-    return { conclusion: 'BLOCKED', stageStatus: status, issues: check.issues, reason: 'Handoff 自检失败，禁止交接与换会话' };
+    return { conclusion: 'BLOCKED', stageStatus: status, trace: resolved, issues: check.issues, reason: 'Handoff 自检失败，禁止交接与换会话' };
   }
 
   const saved = persist.persistStage({
-    projectRoot, reqId: input.reqId, changeId, stage: input.stage,
+    projectRoot, reqId, changeId, stage: input.stage,
     handoffText: text, stageStatus: status, strategy: decision.strategy,
     sessionRef: input.sessionRef, eventKey: key,
     ruleAnchorHash: handoff.ruleAnchorHash(input.rules || []),
@@ -104,6 +124,6 @@ function runStageCompletion(input) {
 
 module.exports = {
   version: '1.0',
-  stageStatus, handoff, persist, session,
+  stageStatus, trace, handoff, persist, session,
   nextEntryFor, runStageCompletion
 };

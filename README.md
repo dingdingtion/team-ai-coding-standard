@@ -3,7 +3,7 @@
 把《团队 AI 研发规范 V1.2》落地为**可通过 npm 包分发和安装的公共团队规范**。业务项目 `npm install` 后执行一条命令，即可获得 `AGENTS.md` 红线摘要（区块外可放项目自有内容）、由 OpenCode `instructions` 自动加载的完整规范正文、5 个团队 Skill、通用规则/技术标准、基于 OpenSpec 官方 fork 的 `team-spec-driven` 定制 Schema（4 份团队扩展工件模板）与校验脚本，以及接入完整性校验与 Git 门禁。
 
 ```text
-规范文档 V1.2  ──实现──▶  @team/ai-dev-standard@2.10.0  ──安装──▶  业务项目
+规范文档 V1.2  ──实现──▶  @team/ai-dev-standard@2.10.1  ──安装──▶  业务项目
                             (公共基线 + CLI)                    (.ai-standard/ + AGENTS.md)
 ```
 
@@ -71,7 +71,7 @@ ai-dev-standard/
 
 ```bash
 # 1. 安装（建议锁定版本，或在内部 registry 发布）
-npm install -D @team/ai-dev-standard@2.10.0
+npm install -D @team/ai-dev-standard@2.10.1
 
 # 2. 首次接入：把规范装进项目
 npx ai-dev-standard init
@@ -270,14 +270,14 @@ npx ai-dev-standard check --project <旧项目>
 - `grill-me` 为外部引入 + 团队适配 Skill：已合并上游 https://github.com/mattpocock/skills 中 `grilling` 原语的方法论核心（design tree / frontier / rounds / 推荐答案格式 / 事实自查 / 用户确认收尾），按 V1.2 裁剪为「一次聚焦一个关键问题」，并保留 MIT 许可声明（`.ai-standard/skills/grill-me/UPSTREAM-LICENSE.md`）。
 - 原生 `spec-driven` 由 `@fission-ai/openspec` 提供（本包通过业务项目 devDependency 锁定并安装）；本包分发其官方 fork 出的项目本地 Schema 与 4 份模板，不重写流转引擎；`check-schema.sh` 负责「Schema 结构 + 工件格式」两道校验。OpenCode 运行时同样由项目侧提供。
 - 本包提供 `AGENTS.md` 摘要、`.ai-standard/agents-rules.md` 完整正文、3 个 OpenCode Agent 定义、Skill、OpenSpec 项目配置模板与校验脚本，不代替 Confluence、GitLab、CI 与人工决策。Agent 定义按 OpenCode V2 格式（`.opencode/agents/*.md` + `opencode.jsonc`），`model` 由项目会话继承；Skill 文件保留在 `.ai-standard/skills/`，通过 `opencode.jsonc` 的 `skills` 数组注册给 OpenCode，不复制成第二份基线。OpenCode **不会**解析 AGENTS.md 内的文件引用，因此完整规范必须通过 `instructions` 数组注册，由运行时自动注入上下文；项目根 AGENTS.md 只保留红线摘要，业务内容写在区块外。`tool_output` 由 `init`/`sync` 写入 `opencode.jsonc` 作为平台兜底上限，仅防偶发失控；工具结果纪律由 `agents-rules.md` §7 通过 `instructions` 注入，覆盖命令输出、文件读取、外部检索与 Skill 结果，三层分工与工具能力背景见随包 `docs/team-shell-output-discipline.md`（不进基线 prompt）。并列的 §8「会话与上下文交接纪律」管上下文的**输入侧污染**（权威来源准入、交接最小集、压缩/恢复/跨阶段时的会话收口触发、禁止跨会话继承、派单输入白名单），§7 管**长度侧累积**，两者互补、不得互相替代；两侧分工见随包 `docs/team-context-handoff-discipline.md`。
-- **Context Management V1.0 是独立可选运行时能力，不是新的 SDD 阶段**：`context-management/` 随包分发但不进公共基线，插件仅 opt-in。在阶段完成事件（`session.execution.succeeded` / `session.idle` 等运行时候选信号 + `openspec status --json` 权威事实）上做确定性交接，默认 **New Session 为主、Compaction 兜底**：新会话不设 `parentID`、不 fork、不导入历史，只经 `instructions.entry.put` 注入 Stage Context Handoff 最小集；Compaction 通过 `hook("compaction")` 的 `event.result` 提供确定性摘要跳过模型压缩。REQ ID / Confluence URL / 版本 / 需求追溯关系由 Handoff 第 1 节承载，已确认业务规则在第 2 节以 IMMUTABLE 只读引用 + 双哈希保护，压缩或摘要不得改写。不修改 OpenSpec Schema 与阶段依赖、不新增阶段 / 工件 / 门禁 / `check` 项、不拦截主循环消息与权限、`check` 仍 16 PASS。详见 `context-management/README.md`。
+- **Context Management V1.0 是独立可选运行时能力，不是新的 SDD 阶段**：`context-management/` 随包分发但不进公共基线，插件仅 opt-in。在阶段完成事件（`session.execution.succeeded` / `session.idle` 等运行时候选信号 + `openspec status --json` 权威事实）上做确定性交接，默认 **New Session 为主、Compaction 兜底**：新会话不设 `parentID`、不 fork、不导入历史，只经 `instructions.entry.put` 注入 Stage Context Handoff 最小集；Compaction 通过 `hook("compaction")` 的 `event.result` 提供确定性摘要跳过模型压缩。REQ ID / Confluence URL / 版本 / 需求追溯关系由 Handoff 第 1 节承载，在每次阶段完成事件现场从 `openspec list --json` 与 `proposal.md` 必填行解析（无需在 `opencode.jsonc` 手配 REQ / Change / Confluence 信息）；已确认业务规则在第 2 节以 IMMUTABLE 只读引用 + 双哈希保护，压缩或摘要不得改写。不修改 OpenSpec Schema 与阶段依赖、不新增阶段 / 工件 / 门禁 / `check` 项、不拦截主循环消息与权限、`check` 仍 16 PASS。详见 `context-management/README.md`。
 - 不自动修改 Confluence 正式内容；文档同步遵循「新增章节、人工审核、人工合并」。
 - **Optimization 是独立诊断能力，不是新的 SDD 阶段**：`optimization/`（方法、模板、说明）与 `skills/team-optimization/SKILL.md` 随包分发但不进公共基线，仅由开发人员主动加载触发，用于分析 Token 消耗、上下文来源合理性与 Agent 执行效率并输出 Markdown 报告。它不修改 OpenSpec Schema 与阶段依赖、不改变 Proposal / Specs / Tasks / Verify / Archive 流程、不新增阶段 / 工件 / 门禁 / `check` 项、不要求日常 Agent 自动加载；对每请求固定前缀与 `check` 16 PASS 零影响。优先复用 OpenCode 本地 Session 数据与既有 Usage Lens 分析能力，不重复开发 Token 统计能力；区分真实统计与估算、不可用指标明确标记、不把 Cache Read 直接认定为浪费。**只提供分析和修改建议，所有优化建议需人工确认后才能实施**。详见 `optimization/README.md`。
 
 ## 10. 本地验证
 
 ```bash
-npm test            # 23 个端到端用例：init/check/status/sync/check-commit/hooks/check-schema/agents/Skill 注册/规范指令/工具输出上限/会话交接纪律/MCP 与依赖/CLI 安装预检/升级迁移/定制 Schema/L1 快速通道口径/发布包边界/工具结果纪律扩面/上限值校验/Optimization 独立分发边界/Context Management V1.0
+npm test            # 24 个端到端用例：init/check/status/sync/check-commit/hooks/check-schema/agents/Skill 注册/规范指令/工具输出上限/会话交接纪律/MCP 与依赖/CLI 安装预检/升级迁移/定制 Schema/L1 快速通道口径/发布包边界/工具结果纪律扩面/上限值校验/Optimization 独立分发边界/Context Management V1.0
 npm run pack:check  # 确认 npm 包分发文件
 ```
 

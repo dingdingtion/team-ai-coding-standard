@@ -13,6 +13,14 @@ OpenCode 的事件流只说明「一次执行回合结束」或「有文件写�
 
 只用第二层判断，插件可在任意时刻调用 CLI 复现，避免把运行时事件语义当成业务事实。
 
+### 1.1 追溯锚现场解析（零需求配置）
+
+REQ ID、Confluence URL/版本、OpenSpec Change 都是**流程产物而非启动配置**，不得在 `opencode.jsonc` 中手配。`cli/trace.js` 在每次阶段完成事件现场解析：
+
+1. `openspec list --json` 取活跃 Change；0 个 → `BLOCKED` 静默等待（流程尚未进入 Proposal 或已归档，不回溯），多个 → 按各 `proposal.md` 必填 `**REQ ID**` 行唯一匹配（或用 `options.changeId` / `options.reqId` 显式消歧），否则 `BLOCKED`；**不按 mtime 猜目录**。
+2. 从对应 `proposal.md` 的「追溯与需求信息」必填行抽取 `**REQ ID**` 与 `**Confluence PRD 链接与版本**`（与 `requirement-fetch` 通过 Confluence MCP 获取的结果同源），出处带 `proposal.md` 路径 + sha256。
+3. `options` 仅作显式覆盖与多 Change 消歧，不调 Confluence MCP、不调模型、不读聊天记录或会话摘要。
+
 ## 2. 判定表
 
 | 阶段 | 判据 | 结论 |
@@ -48,6 +56,7 @@ artifactFingerprint = sha256(所有 existingOutputPaths 的 "相对路径:内容
 ## 5. 禁止事项
 
 - 不得用聊天记录、上一轮会话摘要、AI 推测、历史实现、落盘日志与临时产物作为完成依据（§8.1 / §8.3）。
+- 不得要求人在 `opencode.jsonc` 手配 REQ ID / Change ID / Confluence URL / 版本；这些是流程产物，须在事件现场从 `openspec list --json` 与 `proposal.md` 确定性解析。
 - 不得为凑判定去修改 `schema.yaml`、`openspec/config.yaml` 或 `requires` 依赖。
 - 不得把 `openspec lifecycle` 的 `completed` hook 当作命令执行钩子；它只解析 agent instructions。
 - 不设固定 Token 阈值作为触发条件：沿用 §8.2 的事件型收口触发，阈值判断不属于阶段完成事实。

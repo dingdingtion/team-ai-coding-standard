@@ -376,7 +376,7 @@ test('§8 会话与上下文交接纪律随基线注入、与 §7 并列且不�
     });
     assert.equal(packed.status, 0, packed.stderr);
     const entries = JSON.parse(packed.stdout)[0].files.map((f) => f.path);
-    assert.equal(entries.length, 76);
+    assert.equal(entries.length, 77);
     for (const doc of ['docs/team-training-6.1-agent-roles.md', 'docs/team-shell-output-discipline.md', 'docs/team-context-handoff-discipline.md']) {
       assert.ok(entries.includes(doc), '随包文档缺失：' + doc);
     }
@@ -708,7 +708,7 @@ test('§7 工具结果纪律扩面与 §8.2 会话收口触发随基线生效且
       cwd: ROOT, encoding: 'utf8', maxBuffer: 10 * 1024 * 1024
     });
     assert.equal(packed.status, 0, packed.stderr);
-    assert.equal(JSON.parse(packed.stdout)[0].files.length, 76);
+    assert.equal(JSON.parse(packed.stdout)[0].files.length, 77);
 
     // 仍是 16 PASS / 0 FAIL，未新增 check 项
     const checked = JSON.parse(cli(['check', '--project', dir, '--json']).stdout);
@@ -780,13 +780,13 @@ test('Optimization 独立分发：随包但不进公共基线、不注册团队 
     assert.ok(!fs.existsSync(path.join(ROOT, 'standard', 'optimization')));
     assert.ok(!fs.existsSync(path.join(ROOT, 'standard', 'skills', 'team-optimization')));
 
-    // 随包分发：npm 包 58 → 63 文件（2.9.0），2.10.0 为 76 文件，5 个新文件齐全
+    // 随包分发：npm 包 58 → 63 文件（2.9.0），2.10.0 为 76 文件（2.10.1 为 77 文件，6 个新文件齐全）
     const packed = spawnSync('npm', ['pack', '--dry-run', '--json'], {
       cwd: ROOT, encoding: 'utf8', maxBuffer: 10 * 1024 * 1024
     });
     assert.equal(packed.status, 0, packed.stderr);
     const entries = JSON.parse(packed.stdout)[0].files.map((f) => f.path);
-    assert.equal(entries.length, 76);
+    assert.equal(entries.length, 77);
     for (const rel of files) assert.ok(entries.includes(rel), '发布包缺少：' + rel);
 
     // 方法 / 模板 / Skill 的关键口径
@@ -847,6 +847,7 @@ test('Context Management V1.0 独立分发、opt-in 插件与阶段交接口径'
       'context-management/methods/new-session-policy.md',
       'context-management/methods/compaction-policy.md',
       'context-management/cli/stage-status.js',
+      'context-management/cli/trace.js',
       'context-management/cli/handoff.js',
       'context-management/cli/persist.js',
       'context-management/cli/session.js',
@@ -868,7 +869,7 @@ test('Context Management V1.0 独立分发、opt-in 插件与阶段交接口径'
     });
     assert.equal(packed.status, 0, packed.stderr);
     const entries = JSON.parse(packed.stdout)[0].files.map((f) => f.path);
-    assert.equal(entries.length, 76);
+    assert.equal(entries.length, 77);
     for (const rel of files) assert.ok(entries.includes(rel), '发布包缺少：' + rel);
 
     // 插件是 OpenCode V2 opt-in 形态，不改 opencode.jsonc 团队项、不新增 check 项
@@ -878,13 +879,16 @@ test('Context Management V1.0 独立分发、opt-in 插件与阶段交接口径'
       assert.ok(plugin.includes(marker), '插件缺少 V2 API 口径：' + marker);
     }
     assert.ok(plugin.includes('item.sessionKey'), '插件应通过 Handoff 最小集的 keyed context 注入新会话');
+    assert.ok(plugin.includes('cm.trace.resolveTrace'), '插件应现场解析追溯锚而非要求手配');
+    assert.ok(!plugin.includes('detectChange'), '不应保留按 mtime 猜 Change 的启发式');
     const pluginPkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'context-management', 'plugin', 'package.json'), 'utf8'));
     assert.ok(pluginPkg.peerDependencies['@opencode/plugin']);
     assert.equal(pluginPkg.peerDependenciesMeta['@opencode/plugin'].optional, true, '插件自包含，SDK 可选');
     assert.ok(plugin.includes('await import("@opencode/plugin")'), '插件需支持 SDK 不可解析时的自包含降级');
     assert.ok(pluginPkg.private, '插件不作为独立 npm 包发布');
     const cmReadme = fs.readFileSync(path.join(ROOT, 'context-management', 'README.md'), 'utf8');
-    for (const m of ['默认 new-session', 'compaction 兜底', '不设 `parentID`', 'IMMUTABLE 只读引用区', '16 PASS']) {
+    for (const m of ['默认 new-session', 'compaction 兜底', '不设 `parentID`', 'IMMUTABLE 只读引用区',
+      '16 PASS', '零需求配置', 'openspec list --json', 'opencode service restart']) {
       assert.ok(cmReadme.includes(m), 'README 缺少口径：' + m);
     }
 
@@ -967,5 +971,68 @@ test('Context Management V1.0 独立分发、opt-in 插件与阶段交接口径'
     assert.equal(cli(['context', 'plan', '--project', dir, '--file', saved.handoffFile, '--strategy', 'compaction']).status, 0);
     const blocked = cli(['context', 'status', '--project', dir, '--change', 'missing', '--stage', 'proposal', '--json']);
     assert.match(blocked.stdout, /BLOCKED/);
+  } finally { rmrf(dir); }
+});
+
+test('Context Management 零配置追溯锚现场解析（2.10.1）', () => {
+  const dir = project();
+  try {
+    const cm = require('../context-management/cli');
+    fs.mkdirSync(path.join(dir, 'openspec'), { recursive: true });
+    fs.copyFileSync(path.join(ROOT, 'standard', 'openspec', 'config.yaml'), path.join(dir, 'openspec', 'config.yaml'));
+    // 无活跃 Change：静默 BLOCKED，不猜测、不回溯
+    const empty = cm.trace.resolveTrace({ projectRoot: dir, options: {} });
+    assert.equal(empty.conclusion, 'BLOCKED');
+    assert.match(empty.reasons.join('；'), /无活跃 OpenSpec Change/);
+    assert.equal(cli(['context', 'trace', '--project', dir, '--json']).status, 1);
+
+    // 构造与业务项目同构的活跃 Change + proposal 必填追溯行
+    const changeId = '2026-12-27-req-20261227-002-be';
+    const changeDir = path.join(dir, 'openspec', 'changes', changeId);
+    fs.mkdirSync(changeDir, { recursive: true });
+    fs.mkdirSync(path.join(dir, 'openspec', 'schemas'), { recursive: true });
+    fs.cpSync(path.join(ROOT, 'standard', 'openspec', 'schemas', 'team-spec-driven'),
+      path.join(dir, 'openspec', 'schemas', 'team-spec-driven'), { recursive: true });
+    const proposal = path.join(changeDir, 'proposal.md');
+    const proposeText = '# Proposal\n\n## 追溯与需求信息（团队扩展）\n\n'
+      + '- **REQ ID**：REQ-20261227-002\n'
+      + '- **Confluence PRD 链接与版本**：https://example.atlassian.net/wiki/REQ-20261227-002 ｜ v1（2026-12-27T10:23:11Z）\n'
+      + '- **变更分级**：`L2`（完整变更）\n\n'
+      + '## Why\n\nx\n\n## What Changes\n\n- x\n\n## Capabilities\n\n'
+      + '### New Capabilities\n- `user-auth`: demo\n\n### Modified Capabilities\n\n## Impact\n\nnone\n';
+    fs.writeFileSync(proposal, proposeText);
+
+    const r = cm.trace.resolveTrace({ projectRoot: dir, options: {} });
+    assert.equal(r.conclusion, 'PASS');
+    assert.equal(r.reqId, 'REQ-20261227-002');
+    assert.equal(r.changeId, changeId);
+    assert.equal(r.confluenceVersion, 'v1');
+    assert.match(r.confluenceUrl, /REQ-20261227-002$/);
+    assert.equal(r.level, 'L2');
+    assert.ok(r.sources.some((s) => s.includes('proposal.md@sha256:')));
+    assert.equal(cli(['context', 'trace', '--project', dir, '--json']).status, 0);
+    const traced = JSON.parse(cli(['context', 'trace', '--project', dir, '--json']).stdout);
+    assert.equal(traced.reqId, 'REQ-20261227-002');
+
+    // status 默认解析活跃 Change；退出码与权威判定一致，且追溯锚零配置解析成功
+    const st = cli(['context', 'status', '--project', dir, '--stage', 'proposal', '--json']);
+    const parsed = JSON.parse(st.stdout);
+    assert.equal(parsed.stage, 'proposal');
+    assert.equal(parsed.trace.conclusion, 'PASS');
+    assert.equal(parsed.trace.changeId, changeId);
+    assert.equal(st.status, parsed.conclusion === 'PASS' ? 0 : 1);
+
+    // options 仅作显式覆盖与消歧；非法 changeId 拒绝（不把归档当活跃）
+    assert.equal(cm.trace.resolveTrace({ projectRoot: dir, options: { confluenceVersion: 'v3' } }).confluenceVersion, 'v3');
+    assert.equal(cm.trace.resolveTrace({ projectRoot: dir, options: { changeId: 'archived-xyz' } }).conclusion, 'BLOCKED');
+
+    // 多活跃 Change：按 proposal.md 的 REQ ID 唯一消歧，否则 BLOCKED
+    const second = path.join(dir, 'openspec', 'changes', '2026-12-27-req-20261227-003-be');
+    fs.mkdirSync(second, { recursive: true });
+    fs.writeFileSync(path.join(second, 'proposal.md'), proposeText.replaceAll('REQ-20261227-002', 'REQ-20261227-003'));
+    assert.equal(cm.trace.resolveTrace({ projectRoot: dir, options: {} }).conclusion, 'BLOCKED');
+    assert.equal(cm.trace.resolveTrace({ projectRoot: dir, options: { reqId: 'REQ-20261227-003' } }).changeId,
+      '2026-12-27-req-20261227-003-be');
+    assert.equal(cm.trace.resolveTrace({ projectRoot: dir, options: { changeId } }).changeId, changeId);
   } finally { rmrf(dir); }
 });
