@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.12.0
+
+补齐 **Context Management 对 `requirement`（需求与评审）阶段的判定表覆盖**，让 2.11.0 拆出的内容型子 Agent 在阶段收口时同样有确定性交接与会话管理；不新增 SDD 阶段 / 工件 / 门禁 / `check` 项。
+
+- **问题**：2.11.0 的判定表只覆盖 `proposal → specs → design → tasks → apply` 与 `verification` / `review`，且明确不覆盖子 Agent 会话内部；`requirement` 阶段早于 `openspec new change`，既无 OpenSpec artifact，也无 Change ID 与 `proposal.md`，导致 `stageStatus` 不认识该阶段、`resolveTrace` 因「无活跃 Change / openspec CLI 不可用」静默 `BLOCKED`，人工确认关口后的会话收口没有运行时判据。
+- **结论产物判据（非 OpenSpec 阶段统一口径）**：`EVIDENCE_STAGES` 扩为 `requirement` / `verification` / `review`；`requirement` 的判据为 `.ai-standard/local/context/evidence/requirement.json|md`（或 `--evidence` 指定文件）中 `conclusion: PASS`，且含 `reqId` / `confluenceUrl` / `confluenceVersion`（与 `requirement-fetch` 及人工确认的评审结论同源）。产物由 **Main** 按 §8.4 / §8.2 在人工确认关口收录落盘，**不得由子 Agent 自行写入或把未确认结论标为 PASS**；评审结论未确认时写 `NEEDS_HUMAN_REVIEW` / `BLOCKED`，不触发换会话。`spec` Agent 的分级与工件产出落在 `proposal.md` 与 OpenSpec artifact，由既有 artifact 判据覆盖，不单列阶段。
+- **追溯锚扩展（不破坏既有口径）**：`cli/trace.js` 在 `openspec list --json` 返回 0 个活跃 Change 或 CLI 尚不可用时，先从 `requirement` 结论产物解析追溯锚（出处带文件路径 + sha256），此时 `changeId = null`、`changeStatus = not-created-before-proposal`；无证据或字段缺失时仍返回原有 `BLOCKED`（无活跃 Change 静默等待、不猜测、不回溯归档）。有活跃 Change 时 `proposal.md` 优先。`cli/handoff.js` 对 `changeId` 渲染显式说明「尚未创建 Change，进入 Proposal 阶段时由 openspec new change 创建」，仅允许 `requirement` 阶段；下一阶段入口指向「人工确认评审结论后派单 spec Agent」。
+- **幂等键修复**：证据型阶段 `artifactFingerprint` 改为 `sha256(evidence 文件全文)`（此前为 `null`，`eventKey` 恒用 `no-fingerprint`，结论产物更新会被 `ctx.storage` 去重吞掉）；证据更新即允许再次交接。
+- **覆盖范围与 CLI**：`stage-completion.md` §2 判定表 / §4 覆盖范围同步（L1 简化口径为 `requirement` / `verification` / `review`）；`context status|trace|handoff` 的 `--stage` / `--evidence` / `--trace` 支持 `requirement`，`context-management/README.md` 追溯锚表与流程图同步。插件代码无需改动，经 `stagesForLevel()` 与 `resolveTrace()` 自动生效。
+- **版本同步与测试**：四处版本与三篇 `docs/` 配套版本升到 2.12.0；`README.md` 测试数 25 → 26；新增 1 个用例覆盖 `requirement` 判定 / 追溯锚 / Handoff 端到端、L1/L2 阶段列表、证据指纹与未确认口径，同步 `stagesForLevel('L1')` 既有断言；`npm test` 26/26 通过、`npm run pack:check` 仍 79 文件、新装项目仍 16 PASS。
+
 ## 2.11.0
 
 把 Main Agent 的**内容型职能**按阶段拆成两个子 Agent，Main 退为**纯编排器**（只保留整个流程的运转）；不改变流程顺序、工件、门禁与 `check` 项。

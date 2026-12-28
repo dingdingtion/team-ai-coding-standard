@@ -22,6 +22,9 @@ const SECTIONS = [
 ];
 const REQUIRED_TRACE = ['reqId', 'confluenceUrl', 'confluenceVersion', 'changeId', 'schema', 'level', 'stage'];
 const CONCLUSIONS = ['PASS', 'FAIL', 'NEEDS_HUMAN_REVIEW', 'BLOCKED'];
+// requirement 阶段早于 openspec new change；changeId 必须显式说明未创建，不得留空或编造
+const PENDING_CHANGE_TEXT = 'N/A（尚未创建 Change，进入 Proposal 阶段时由 openspec new change 创建）';
+const PRE_PROPOSAL_STAGES = ['requirement'];
 
 function sha256(value) {
   return crypto.createHash('sha256').update(value).digest('hex');
@@ -112,7 +115,7 @@ function buildHandoff(input) {
   out.push(line('confluenceUrl', input.confluenceUrl));
   out.push(line('confluenceVersion', input.confluenceVersion));
   out.push(line('decisionSection', input.decisionSection || '需求评审与决策记录 5.1–5.4'));
-  out.push(line('changeId', input.changeId));
+  out.push(line('changeId', input.changeId || PENDING_CHANGE_TEXT));
   out.push(line('schema', input.schema || 'team-spec-driven'));
   out.push(line('level', input.level || 'L2'));
   out.push(line('stage', input.stage));
@@ -175,6 +178,11 @@ function validateHandoff(text) {
     const value = parseField(text, key);
     if (!value || value === 'N/A') issues.push('追溯锚缺失：' + key);
   }
+  const stage = parseField(text, 'stage');
+  const changeId = parseField(text, 'changeId');
+  if (changeId && changeId.startsWith('N/A（') && !PRE_PROPOSAL_STAGES.includes(stage)) {
+    issues.push('changeId 未创建说明仅允许 ' + PRE_PROPOSAL_STAGES.join(' / ') + ' 阶段');
+  }
   const conclusion = parseField(text, 'conclusion');
   if (!CONCLUSIONS.includes(conclusion)) issues.push('结论口径非法：' + conclusion);
   const rules = parseRules(text);
@@ -210,7 +218,7 @@ function deterministicSummary(text) {
 }
 
 module.exports = {
-  TEMPLATE_VERSION, SECTIONS, REQUIRED_TRACE, CONCLUSIONS,
+  TEMPLATE_VERSION, SECTIONS, REQUIRED_TRACE, CONCLUSIONS, PENDING_CHANGE_TEXT, PRE_PROPOSAL_STAGES,
   sha256, normalizeRules, ruleAnchorHash, parseField, section, parseRules, listItems,
   bodyForHash, handoffHash, buildHandoff, validateHandoff, minimalInjection, deterministicSummary
 };

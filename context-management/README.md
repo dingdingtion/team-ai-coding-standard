@@ -1,7 +1,7 @@
 # Context Management V1.0
 
 > 随 `@team/ai-dev-standard` 分发于 `context-management/`；**独立模块，不是新的 SDD 阶段**。
-> 配套版本 `@team/ai-dev-standard@2.11.0`。OpenCode 运行时侧按 **V2 插件 API（本机 2.6.7）** 实现，仅 **opt-in** 启用；**REQ ID / Confluence URL 与版本 / Change ID 均为流程产物，运行时从权威工件自动解析，无需在 `opencode.jsonc` 手配**。
+> 配套版本 `@team/ai-dev-standard@2.12.0`。OpenCode 运行时侧按 **V2 插件 API（本机 2.6.7）** 实现，仅 **opt-in** 启用；**REQ ID / Confluence URL 与版本 / Change ID 均为流程产物，运行时从权威工件自动解析，无需在 `opencode.jsonc` 手配**。
 
 ## 1. 解决什么问题
 
@@ -47,8 +47,8 @@ context-management/
 
 | 字段 | 权威来源 | 说明 |
 |---|---|---|
-| `changeId` | `openspec list --json` 的活跃 Change | 0 个 → `BLOCKED` 静默等待（流程尚未进入 Proposal 或已归档）；多个 → 按各 `proposal.md` 必填 `REQ ID` 唯一匹配，否则要求显式消歧；**不按 mtime 猜目录、不回溯归档** |
-| `reqId` / `confluenceUrl` / `confluenceVersion` | 对应 `proposal.md`「追溯与需求信息」必填行 | 与 `requirement-fetch` 从 Confluence MCP 获取的结果同源；每项出处带 `proposal.md` 路径 + sha256 |
+| `changeId` | `openspec list --json` 的活跃 Change | 0 个（或 CLI 尚不可用）→ 若 `requirement` 结论产物 `PASS` 且追溯字段齐全，则 `changeId = null`（尚未创建 Change，Handoff 第 1 节显式说明）；否则 `BLOCKED` 静默等待（流程尚未进入 Proposal 或已归档）。多个 → 按各 `proposal.md` 必填 `REQ ID` 唯一匹配，否则要求显式消歧；**不按 mtime 猜目录、不回溯归档** |
+| `reqId` / `confluenceUrl` / `confluenceVersion` | 有活跃 Change 时取对应 `proposal.md`「追溯与需求信息」必填行；`requirement` 阶段取 `.ai-standard/local/context/evidence/requirement.json|md` | 与 `requirement-fetch` 从 Confluence MCP 获取的结果同源；每项出处带来源文件路径 + sha256，`proposal.md` 优先 |
 
 `options` 仅用于**例外覆盖与多 Change 消歧**（如 `defaultStrategy`、`deterministicCompaction`、`projectRoot`、`changeId`、`reqId`、`confluenceVersion`），不作为常规必需输入；不调 Confluence MCP、不调模型、不读聊天记录或会话摘要。
 
@@ -58,8 +58,8 @@ context-management/
 
 ```
 ctx.event.subscribe(session.execution.succeeded / session.idle / session.tool.success / filesystem.changed)
-  → cli/trace.js：openspec list --json + proposal.md 必填行（追溯锚现场解析，零配置）
-  → cli/stage-status.js：openspec status --json + 依赖 + 工件产物 + 门禁结论（决定性判据）
+  → cli/trace.js：openspec list --json + proposal.md 必填行；requirement 阶段取结论产物（追溯锚现场解析，零配置）
+  → cli/stage-status.js：openspec status --json + 依赖 + 工件产物；requirement / verification / review 取结论产物（决定性判据）
   → 未 PASS 或 eventKey 已处理：不动作
   → buildHandoff + validateHandoff（模板第 0–6 节、ruleAnchorHash / handoffHash）
   → persistStage：.ai-standard/local/context/<req>/<change>/<stage>/ + index.json
@@ -83,13 +83,15 @@ ctx.event.subscribe(session.execution.succeeded / session.idle / session.tool.su
 
 ```sh
 npx ai-dev-standard context trace --project . --json                     # 现场解析追溯锚（零配置，可先自查）
+npx ai-dev-standard context status --project . --stage requirement --json # 需求与评审阶段完成检查（读结论产物）
 npx ai-dev-standard context status --project . --stage specs --json       # 阶段完成检查（自动解析 Change）
+npx ai-dev-standard context handoff --project . --stage requirement       # requirement 阶段交接（Change 尚未创建）
 npx ai-dev-standard context handoff --project . --stage specs             # 生成并持久化 Handoff
 npx ai-dev-standard context validate --file .ai-standard/local/context/.../handoff.md
 npx ai-dev-standard context plan --file <handoff.md> [--strategy compaction]
 ```
 
-`--change` / `--req` / `--confluence-url` / `--confluence-version` 均为可选显式覆盖；无活跃 Change 或 `proposal.md` 追溯行缺失时判 `BLOCKED`（不得编造）；`plan` 只输出执行计划 JSON，不直接操作 OpenCode Session。
+`--change` / `--req` / `--confluence-url` / `--confluence-version` / `--evidence` 均为可选显式覆盖；无活跃 Change 且无 `PASS` 的 `requirement` 结论产物，或 `proposal.md` 追溯行缺失时判 `BLOCKED`（不得编造）；`plan` 只输出执行计划 JSON，不直接操作 OpenCode Session。
 
 ## 7. 边界（需求 9 / 10）
 
@@ -102,4 +104,4 @@ npx ai-dev-standard context plan --file <handoff.md> [--strategy compaction]
 
 ## 8. 验收口径
 
-`npm test` 全绿；`npm run pack:check` 文件数只因本模块新增而变化；临时工程 `init` + `check` 仍 **16 PASS / 0 FAIL**，基线 29 文件 + 8 外部文件不变，业务项目目录不出现 `context-management/`，`opencode.jsonc` 无本模块注册项。
+`npm test` 全绿；`npm run pack:check` 文件数只因本模块新增而变化；临时工程 `init` + `check` 仍 **16 PASS / 0 FAIL**，基线 29 文件 + 10 外部文件不变，业务项目目录不出现 `context-management/`，`opencode.jsonc` 无本模块注册项。

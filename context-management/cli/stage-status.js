@@ -16,8 +16,9 @@ const crypto = require('crypto');
 const { execFileSync } = require('child_process');
 
 const OPEN_SPEC_STAGES = ['proposal', 'specs', 'design', 'tasks', 'apply'];
-const EVIDENCE_STAGES = ['verification', 'review'];
-const STAGES = OPEN_SPEC_STAGES.concat(EVIDENCE_STAGES, ['archive']);
+// 非 OpenSpec 阶段：以可追溯结论产物判据；requirement 早于 OpenSpec Change 创建
+const EVIDENCE_STAGES = ['requirement', 'verification', 'review'];
+const STAGES = ['requirement'].concat(OPEN_SPEC_STAGES, ['verification', 'review', 'archive']);
 const CONCLUSIONS = ['PASS', 'FAIL', 'NEEDS_HUMAN_REVIEW', 'BLOCKED'];
 
 function sha256(value) {
@@ -95,14 +96,18 @@ function readEvidence(projectRoot, stage, evidenceFile) {
     if (!fs.existsSync(file)) continue;
     const text = fs.readFileSync(file, 'utf8');
     let conclusion = null;
+    let data = null;
     if (file.endsWith('.json')) {
-      try { conclusion = JSON.parse(text).conclusion || null; } catch (_) { /* 落到文本判定 */ }
+      try {
+        data = JSON.parse(text);
+        conclusion = data.conclusion || null;
+      } catch (_) { /* 落到文本判定 */ }
     }
     if (!conclusion) {
       const m = text.match(/(?:结论|conclusion)\s*[:：]\s*(PASS|FAIL|NEEDS_HUMAN_REVIEW|BLOCKED)/);
       conclusion = m ? m[1] : null;
     }
-    return { file, conclusion: conclusion || 'NEEDS_HUMAN_REVIEW', text };
+    return { file, conclusion: conclusion || 'NEEDS_HUMAN_REVIEW', text, data, fingerprint: sha256(text).slice(0, 24) };
   }
   return { conclusion: 'BLOCKED', reasons: ['缺少可追溯结论产物：' + stage] };
 }
@@ -137,7 +142,11 @@ function stageStatus(input) {
     const ev = readEvidence(projectRoot, stage, input.evidenceFile);
     result.conclusion = ev.file ? (CONCLUSIONS.includes(ev.conclusion) ? ev.conclusion : 'NEEDS_HUMAN_REVIEW') : ev.conclusion;
     result.reasons = ev.reasons || [];
-    if (ev.file) result.sources.push(ev.file);
+    if (ev.file) {
+      result.sources.push(ev.file);
+      // 证据内容变化即视为新事件，避免 eventKey 恒为 no-fingerprint 导致证据更新被去重吞掉
+      result.artifactFingerprint = ev.fingerprint;
+    }
     if (ev.conclusion === 'PASS') result.sources.push('可追溯结论产物 ' + stage);
     return result;
   }
@@ -208,12 +217,12 @@ function completedStages(input) {
   return out;
 }
 
-/** L1 简化口径：只保留 verification / review 两个结论产物边界，不做 OpenSpec 工件判定 */
+/** L1 简化口径：只保留结论产物边界（含需求与评审），不做 OpenSpec 工件判定 */
 function stagesForLevel(level) {
-  return level === 'L1' ? ['verification', 'review'] : STAGES.filter((s) => s !== 'archive');
+  return level === 'L1' ? EVIDENCE_STAGES.slice() : STAGES.filter((s) => s !== 'archive');
 }
 
 module.exports = {
   STAGES, OPEN_SPEC_STAGES, EVIDENCE_STAGES, CONCLUSIONS,
-  sha256, eventKey, readStatus, artifactFingerprint, stageStatus, completedStages, stagesForLevel
+  sha256, eventKey, readStatus, readEvidence, artifactFingerprint, stageStatus, completedStages, stagesForLevel
 };

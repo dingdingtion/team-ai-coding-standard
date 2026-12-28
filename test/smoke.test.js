@@ -922,7 +922,7 @@ test('Context Management V1.0 独立分发、opt-in 插件与阶段交接口径'
     assert.match(ok.sources[0], /openspec status --json/);
     assert.equal(cm.stageStatus.stageStatus({ projectRoot: dir, stage: 'design', statusJson }).conclusion, 'BLOCKED');
     assert.equal(cm.stageStatus.stageStatus({ projectRoot: dir, stage: 'review' }).conclusion, 'BLOCKED');
-    assert.equal(cm.stageStatus.stagesForLevel('L1').join(','), 'verification,review');
+    assert.equal(cm.stageStatus.stagesForLevel('L1').join(','), 'requirement,verification,review');
     const noCli = cm.stageStatus.stageStatus({ projectRoot: dir, stage: 'proposal', statusJson: null });
     assert.ok(['PASS', 'BLOCKED', 'NEEDS_HUMAN_REVIEW'].includes(noCli.conclusion));
 
@@ -1051,7 +1051,7 @@ test('Main 编排化与 requirement / spec 两个内容型子 Agent 随基线生
     const state = JSON.parse(read('.ai-standard/INSTALLED.json'));
     assert.equal(Object.keys(state.externalFiles).length, 10);
     assert.equal(Object.keys(state.files).length, 29);
-    assert.equal(state.version, '2.11.0');
+    assert.equal(state.version, '2.12.0');
 
     // Main 只保留流程运转：白名单放行 4 个子 Agent，自身不写实现与工件
     const main = read('.opencode/agents/main.md');
@@ -1094,12 +1094,92 @@ test('Main 编排化与 requirement / spec 两个内容型子 Agent 随基线生
 
     // 团队 Skill 仍 5 个、opencode.jsonc 团队项不变、包 79 文件
     const cfg = JSON.parse(read('ai-standard.config.json'));
-    assert.equal(cfg.version, '2.11.0');
+    assert.equal(cfg.version, '2.12.0');
     assert.deepEqual(cfg.opencode.agents, ['main', 'coder', 'requirement', 'review', 'spec']);
     assert.equal(require('../package.json').aiDevStandard.skills.length, 5);
     const oc = read('opencode.jsonc');
     assert.match(oc, /"default_agent": "main"/);
     assert.doesNotMatch(oc, /context-management/);
+    const packed = spawnSync('npm', ['pack', '--dry-run', '--json'], {
+      cwd: ROOT, encoding: 'utf8', maxBuffer: 10 * 1024 * 1024
+    });
+    assert.equal(packed.status, 0, packed.stderr);
+    assert.equal(JSON.parse(packed.stdout)[0].files.length, 79);
+  } finally { rmrf(dir); }
+});
+
+test('Context Management 判定表覆盖 requirement 阶段与非 OpenSpec 结论产物（2.12.0）', () => {
+  const dir = project();
+  try {
+    assert.equal(cli(['init', '--project', dir]).status, 0);
+    const cm = require('../context-management/cli');
+    const evDir = path.join(dir, '.ai-standard', 'local', 'context', 'evidence');
+    fs.mkdirSync(evDir, { recursive: true });
+    const evFile = path.join(evDir, 'requirement.json');
+
+    // 判定表与 L1 / L2 阶段列表覆盖 requirement
+    assert.ok(cm.stageStatus.EVIDENCE_STAGES.includes('requirement'));
+    assert.ok(cm.stageStatus.STAGES.includes('requirement'));
+    assert.equal(cm.stageStatus.stagesForLevel('L1').join(','), 'requirement,verification,review');
+    assert.equal(cm.stageStatus.stagesForLevel('L2')[0], 'requirement');
+    // 无证据：BLOCKED；无活跃 Change 时追溯锚仍静默 BLOCKED，不猜测
+    assert.equal(cm.stageStatus.stageStatus({ projectRoot: dir, stage: 'requirement' }).conclusion, 'BLOCKED');
+    assert.equal(cm.trace.resolveTrace({ projectRoot: dir, options: {} }).conclusion, 'BLOCKED');
+
+    const base = {
+      stage: 'requirement', reqId: 'REQ-20261228-001',
+      confluenceUrl: 'https://example.atlassian.net/wiki/REQ-20261228-001',
+      confluenceVersion: 'v1', decisionSection: '需求评审与决策记录 5.1–5.4',
+      level: 'L2', confirmedDecisions: [], pendingClarifications: ['待人工确认']
+    };
+    // 未人工确认：NEEDS_HUMAN_REVIEW，不触发交接
+    fs.writeFileSync(evFile, JSON.stringify({ ...base, conclusion: 'NEEDS_HUMAN_REVIEW' }, null, 2));
+    assert.equal(cm.stageStatus.stageStatus({ projectRoot: dir, stage: 'requirement' }).conclusion, 'NEEDS_HUMAN_REVIEW');
+    assert.equal(cm.runStageCompletion({ projectRoot: dir, stage: 'requirement' }).conclusion, 'BLOCKED',
+      '未人工确认不得通过追溯锚解析与交接');
+
+    // 人工确认后 PASS：判定 / 追溯锚 / Handoff 端到端（Change 尚未创建，不依赖 openspec CLI）
+    fs.writeFileSync(evFile, JSON.stringify({ ...base, conclusion: 'PASS', confirmedDecisions: ['D-01（人工确认）'] }, null, 2));
+    const st = cm.stageStatus.stageStatus({ projectRoot: dir, stage: 'requirement' });
+    assert.equal(st.conclusion, 'PASS');
+    assert.ok(st.artifactFingerprint && st.artifactFingerprint !== 'no-fingerprint', '证据指纹应随内容变化');
+    assert.ok(st.sources.some((s) => s.includes('evidence/requirement.json')));
+
+    const trace = cm.trace.resolveTrace({ projectRoot: dir, options: {} });
+    assert.equal(trace.conclusion, 'PASS');
+    assert.equal(trace.reqId, base.reqId);
+    assert.equal(trace.confluenceVersion, 'v1');
+    assert.equal(trace.changeId, null, 'requirement 阶段尚未创建 Change，不得编造');
+    assert.ok(trace.sources.some((s) => s.includes('requirement.json@sha256:')));
+
+    const run = cm.runStageCompletion({ projectRoot: dir, stage: 'requirement' });
+    assert.equal(run.conclusion, 'PASS');
+    assert.equal(run.strategy, 'new-session');
+    assert.equal(cm.handoff.validateHandoff(run.handoffText).conclusion, 'PASS');
+    assert.match(cm.handoff.parseField(run.handoffText, 'changeId'), /尚未创建 Change/);
+    assert.match(cm.handoff.parseField(run.handoffText, '下一阶段入口'), /spec Agent/);
+    const bad = cm.handoff.buildHandoff({ ...base, stage: 'proposal', conclusion: 'PASS' });
+    assert.equal(cm.handoff.validateHandoff(bad).conclusion, 'BLOCKED', '未创建 Change 说明仅允许 requirement 阶段');
+    assert.equal(cli(['context', 'status', '--project', dir, '--stage', 'requirement', '--json']).status, 0);
+    assert.equal(cli(['context', 'trace', '--project', dir, '--json']).status, 0);
+
+    // 证据内容更新 → 指纹变化 → 新 eventKey，不被 ctx.storage 去重吞掉
+    const before = run.eventKey;
+    fs.writeFileSync(evFile, JSON.stringify({
+      ...base, conclusion: 'PASS', confirmedDecisions: ['D-01（人工确认）', 'D-02（人工确认）']
+    }, null, 2));
+    const after = cm.stageStatus.stageStatus({ projectRoot: dir, stage: 'requirement' });
+    const nextKey = cm.stageStatus.eventKey({
+      reqId: base.reqId, change: null, stage: 'requirement', artifactFingerprint: after.artifactFingerprint
+    });
+    assert.notEqual(nextKey, before, '证据更新应产生新事件键');
+
+    // 判定表文档同步；check 仍 16 PASS，包 79 文件不变
+    assert.match(fs.readFileSync(path.join(ROOT, 'context-management', 'methods', 'stage-completion.md'), 'utf8'),
+      /\| `requirement` \|/);
+    const checked = JSON.parse(cli(['check', '--project', dir, '--json']).stdout);
+    assert.equal(checked.summary.pass, 16);
+    assert.equal(checked.summary.fail, 0);
     const packed = spawnSync('npm', ['pack', '--dry-run', '--json'], {
       cwd: ROOT, encoding: 'utf8', maxBuffer: 10 * 1024 * 1024
     });

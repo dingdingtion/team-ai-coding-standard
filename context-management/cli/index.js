@@ -10,6 +10,9 @@ const session = require('./session');
 const NEXT_ARTIFACT = { proposal: 'specs', specs: 'design', design: 'tasks', tasks: 'apply', apply: 'verification' };
 
 function nextEntryFor(stage, changeId) {
+  if (stage === 'requirement') {
+    return '人工确认评审结论后派单 spec Agent（team-change-classify → openspec new change → proposal）';
+  }
   const next = NEXT_ARTIFACT[stage];
   if (!next) return 'N/A';
   if (stage === 'tasks') return 'openspec instructions apply --change "' + changeId + '" --json';
@@ -31,7 +34,7 @@ function runStageCompletion(input) {
       options: {
         reqId: input.reqId, changeId: input.changeId,
         confluenceUrl: input.confluenceUrl, confluenceVersion: input.confluenceVersion,
-        decisionSection: input.decisionSection, level: input.level
+        decisionSection: input.decisionSection, level: input.level, evidenceFile: input.evidenceFile
       }
     });
     if (resolved.conclusion !== 'PASS') {

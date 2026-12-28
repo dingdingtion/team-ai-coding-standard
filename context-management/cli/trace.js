@@ -10,7 +10,9 @@
  *     `proposal.md`「追溯与需求信息」必填行（与 requirement-fetch 的输出同源）；
  *   - options 仅作显式覆盖与多 Change 消歧，不作为常规必需输入。
  *
- * 0 个活跃 Change → BLOCKED（静默等待，不猜、不回溯已归档变更）；
+ * 0 个活跃 Change → 若存在 requirement 阶段的可追溯结论产物（PASS 且追溯字段齐全），
+ *   从该产物解析追溯锚（changeId 为 null，流程尚未进入 Proposal）；否则 BLOCKED
+ *   （静默等待，不猜、不回溯已归档变更）；
  * 多个活跃 Change → 需 options.changeId 或 options.reqId 唯一匹配，否则 BLOCKED。
  * 不调 Confluence MCP、不调模型、不读聊天记录/会话摘要、不用 mtime 猜目录。
  */
@@ -81,6 +83,56 @@ function readProposal(projectRoot, changeId) {
   return { file, text, sha256: sha256(text), rel: path.relative(projectRoot, file).split(path.sep).join('/') };
 }
 
+/** requirement 阶段早于 OpenSpec Change 创建：追溯锚来自 Main 收录的评审结论产物 */
+function readRequirementEvidence(projectRoot, evidenceFile) {
+  const candidates = evidenceFile
+    ? [path.resolve(projectRoot, evidenceFile)]
+    : [
+        path.join(projectRoot, '.ai-standard', 'local', 'context', 'evidence', 'requirement.json'),
+        path.join(projectRoot, '.ai-standard', 'local', 'context', 'evidence', 'requirement.md')
+      ];
+  for (const file of candidates) {
+    if (!fs.existsSync(file)) continue;
+    const text = fs.readFileSync(file, 'utf8');
+    let data = {};
+    if (file.endsWith('.json')) {
+      try { data = JSON.parse(text) || {}; } catch (_) { data = {}; }
+    }
+    const field = (key) => {
+      if (data[key]) return String(data[key]).trim();
+      const m = text.match(new RegExp('^- \\*\\*' + key + '\\*\\*[：:]\\s*(.+)$', 'm'));
+      return m ? m[1].trim() : null;
+    };
+    const conclusion = field('conclusion')
+      || (text.match(/(?:结论|conclusion)\s*[:：]\s*(PASS|FAIL|NEEDS_HUMAN_REVIEW|BLOCKED)/) || [])[1]
+      || null;
+    return {
+      file, text, sha256: sha256(text),
+      rel: path.relative(projectRoot, file).split(path.sep).join('/'),
+      conclusion,
+      reqId: parseReqId(field('reqId') || field('REQ ID')),
+      confluenceLine: field('confluenceUrl') || field('Confluence PRD 链接与版本'),
+      confluenceVersion: field('confluenceVersion'),
+      decisionSection: field('decisionSection'),
+      level: field('level')
+    };
+  }
+  return null;
+}
+
+/** options 仅作显式覆盖与消歧，不成为常规必需输入 */
+function applyOverrides(trace, options, sources) {
+  const overridden = [];
+  for (const key of ['reqId', 'confluenceUrl', 'confluenceVersion', 'decisionSection', 'level']) {
+    if (options[key]) {
+      trace[key] = options[key];
+      overridden.push(key);
+    }
+  }
+  if (overridden.length) sources.push('options 显式覆盖：' + overridden.join(', '));
+  return trace;
+}
+
 function result(conclusion, reasons, extra) {
   return Object.assign({
     conclusion,
@@ -99,6 +151,32 @@ function result(conclusion, reasons, extra) {
   }, extra || {});
 }
 
+/** 流程尚未进入 Proposal（或 openspec CLI 尚不可用）时，仅从 requirement 结论产物解析追溯锚 */
+function traceFromRequirementEvidence(projectRoot, options, sources, sourceDetails, activeChanges) {
+  if (options.changeId) return null;
+  const ev = readRequirementEvidence(projectRoot, options.evidenceFile);
+  if (!ev || ev.conclusion !== 'PASS') return null;
+  const conf = parseConfluence(ev.confluenceLine);
+  const trace = applyOverrides({
+    reqId: ev.reqId,
+    confluenceUrl: conf.url || (ev.confluenceLine && /^https?:\/\//.test(ev.confluenceLine) ? ev.confluenceLine : null),
+    confluenceVersion: ev.confluenceVersion || conf.version,
+    decisionSection: ev.decisionSection,
+    level: ev.level || 'L2'
+  }, options, sources);
+  const absent = PROPOSAL_FIELDS.filter((k) => !trace[k]);
+  if (absent.length) {
+    return result('BLOCKED', ['requirement 结论产物追溯字段缺失：' + absent.join(', ') + '（不得编造）'],
+      { activeChanges, sources });
+  }
+  sources.push(ev.rel + '@sha256:' + ev.sha256.slice(0, 16));
+  sourceDetails.requirementEvidence = { path: ev.rel, sha256: ev.sha256, conclusion: ev.conclusion };
+  return result('PASS', [], Object.assign({
+    activeChanges, changeId: null, changeStatus: 'not-created-before-proposal',
+    sources, sourceDetails
+  }, trace));
+}
+
 /**
  * 现场解析当前权威追溯锚。
  * @param {object} input { projectRoot, options }
@@ -112,19 +190,22 @@ function resolveTrace(input) {
 
   const listed = runOpenSpec(projectRoot, ['list', '--json']);
   if (!listed.ok) {
-    return result('BLOCKED', ['openspec list --json 不可用：' + listed.error]);
+    return traceFromRequirementEvidence(projectRoot, options, sources, sourceDetails, [])
+      || result('BLOCKED', ['openspec list --json 不可用：' + listed.error]);
   }
   const data = parseJson(listed.out);
   if (!data || !Array.isArray(data.changes)) {
-    return result('BLOCKED', ['openspec list --json 未返回 changes 列表']);
+    return traceFromRequirementEvidence(projectRoot, options, sources, sourceDetails, [])
+      || result('BLOCKED', ['openspec list --json 未返回 changes 列表']);
   }
   const activeChanges = data.changes.filter((c) => c && c.name && !c.archived);
   sources.push('openspec list --json（活跃 Change：' + (activeChanges.map((c) => c.name).join(', ') || '无') + '）');
   sourceDetails.openspecList = { command: 'openspec list --json', changes: activeChanges.map((c) => c.name) };
 
   if (activeChanges.length === 0) {
-    return result('BLOCKED', ['无活跃 OpenSpec Change（流程尚未进入 Proposal 或已归档，静默等待，不猜测）'],
-      { activeChanges, sources });
+    return traceFromRequirementEvidence(projectRoot, options, sources, sourceDetails, activeChanges)
+      || result('BLOCKED', ['无活跃 OpenSpec Change（流程尚未进入 Proposal 或已归档，静默等待，不猜测）'],
+        { activeChanges, sources });
   }
 
   let changeId = null;
@@ -189,15 +270,7 @@ function resolveTrace(input) {
     });
   }
 
-  // 显式 options 仅作覆盖与消歧，不成为常规必需输入
-  const overridden = [];
-  for (const key of ['reqId', 'confluenceUrl', 'confluenceVersion', 'decisionSection', 'level']) {
-    if (options[key]) {
-      trace[key] = options[key];
-      overridden.push(key);
-    }
-  }
-  if (overridden.length) sources.push('options 显式覆盖：' + overridden.join(', '));
+  applyOverrides(trace, options, sources);
 
   const absent = PROPOSAL_FIELDS.filter((k) => !trace[k]);
   if (absent.length) {
@@ -215,5 +288,5 @@ function resolveTrace(input) {
 
 module.exports = {
   REQ_PATTERN, REQUIRED, sha256, runOpenSpec, parseJson,
-  fieldLine, parseReqId, parseConfluence, parseLevel, resolveTrace
+  fieldLine, parseReqId, parseConfluence, parseLevel, readRequirementEvidence, resolveTrace
 };
