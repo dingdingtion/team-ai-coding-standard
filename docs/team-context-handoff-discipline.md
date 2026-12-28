@@ -1,7 +1,7 @@
 # 会话与上下文交接纪律：输入侧污染与 §7 的分工
 
 > 随 `@team/ai-dev-standard` 分发于 `docs/`，**不安装到业务项目**。
-> 配套版本：`@team/ai-dev-standard@2.10.1`（77 文件）。
+> 配套版本：`@team/ai-dev-standard@2.11.0`（79 文件）。
 > 强制约束正文在 `.ai-standard/agents-rules.md` §8（由 `opencode.jsonc` 的 `instructions` 自动注入）；本文是背景与宣贯材料，**不进基线 prompt**。
 > 姊妹篇：`docs/team-shell-output-discipline.md`（§7 工具结果纪律的三层防线）。
 
@@ -75,7 +75,7 @@ REQ ID、Confluence REQ 文档及版本 / 决策记录、当前阶段与变更�
 
 ## 7. 宣贯检查清单
 
-- [ ] 业务项目升级到 2.10.1 并执行 `npx ai-dev-standard sync && npx ai-dev-standard check`（16 PASS / 0 FAIL）。
+- [ ] 业务项目升级到 2.11.0 并执行 `npx ai-dev-standard sync && npx ai-dev-standard check`（16 PASS / 0 FAIL）。
 - [ ] 确认 `.ai-standard/agents-rules.md` 含 §7 与 §8 两节，`AGENTS.md` 托管区块两行摘要都在。
 - [ ] 团队内统一「先回权威来源、再谈实现」的续会话习惯；续接 / 压缩 / 派单时按 8.2 最小集核对，出处不明的标 `BLOCKED` 而不是猜；压缩 / 恢复 / 跨阶段时按 8.2 写交接产物并收口换会话。
 - [ ] Code Review 关注实现依据：是否有「聊天记录当需求」「AI 建议当已确认决策」「过期结论被继承」的痕迹。

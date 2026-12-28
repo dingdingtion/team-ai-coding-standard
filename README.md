@@ -3,7 +3,7 @@
 把《团队 AI 研发规范 V1.2》落地为**可通过 npm 包分发和安装的公共团队规范**。业务项目 `npm install` 后执行一条命令，即可获得 `AGENTS.md` 红线摘要（区块外可放项目自有内容）、由 OpenCode `instructions` 自动加载的完整规范正文、5 个团队 Skill、通用规则/技术标准、基于 OpenSpec 官方 fork 的 `team-spec-driven` 定制 Schema（4 份团队扩展工件模板）与校验脚本，以及接入完整性校验与 Git 门禁。
 
 ```text
-规范文档 V1.2  ──实现──▶  @team/ai-dev-standard@2.10.1  ──安装──▶  业务项目
+规范文档 V1.2  ──实现──▶  @team/ai-dev-standard@2.11.0  ──安装──▶  业务项目
                             (公共基线 + CLI)                    (.ai-standard/ + AGENTS.md)
 ```
 
@@ -17,7 +17,7 @@
 | §9.3 目录职责 | 见 `standard/README.md` |
 | §9.4 项目不得修改公共基线、自定义不得削弱强制规则、明确接入版本 | `INSTALLED.json` 哈希清单 + `check` 校验 + `sync` 拒绝漂移；`AGENTS.md` 托管区块；`ai-standard.config.json` 锁版本并校验 `schema` 与 `reqIdPattern` |
 | §11「所有代码变更必须具备 REQ ID 关联」 | `check-commit` + 可选 `commit-msg` Hook + `git-workflow-guard` Skill |
-| §6.1 Agent 职责与 §1.2 独立质量审查 | `standard/opencode/agents/` 3 个 OpenCode Agent 定义（main/coder/review），`main` 为 primary、按变更范围派单、`review` 只读隔离，由 `init` 安装到 `.opencode/agents/` 并设置 `default_agent: main` |
+| §6.1 Agent 职责与 §1.2 独立质量审查 | `standard/opencode/agents/` 5 个 OpenCode Agent 定义（main/requirement/spec/coder/review），`main` 为 primary、只保留流程运转并按阶段派单，`requirement`/`spec` 为内容型子 Agent、`review` 只读隔离，由 `init` 安装到 `.opencode/agents/` 并设置 `default_agent: main` |
 | §10 流程与门禁 | `AGENTS.md` 摘要 + `.ai-standard/agents-rules.md` 完整约束（由 `instructions` 自动加载）+ `common/rules` + `common/standards` + `openspec/config.yaml` 的团队 `rules` |
 | §9.1 Git Submodule 接入 | **改为 npm 包接入**（本需求），差异对照见 `standard/README.md` |
 
@@ -39,7 +39,7 @@ ai-dev-standard/
 │   │   └── standards/            6 个技术与质量标准
 │   ├── domains/INDEX.md           领域知识沉淀规范
 │   ├── skills/                   5 个 SKILL.md + INDEX.md
-│   ├── opencode/agents/           3 个 OpenCode Agent 定义（安装到项目 .opencode/agents/）
+│   ├── opencode/agents/           5 个 OpenCode Agent 定义（安装到项目 .opencode/agents/）
 │   └── openspec/
 │       ├── config.yaml            OpenSpec 项目配置模板（schema: team-spec-driven）
 │       ├── openspec-version
@@ -71,7 +71,7 @@ ai-dev-standard/
 
 ```bash
 # 1. 安装（建议锁定版本，或在内部 registry 发布）
-npm install -D @team/ai-dev-standard@2.10.1
+npm install -D @team/ai-dev-standard@2.11.0
 
 # 2. 首次接入：把规范装进项目
 npx ai-dev-standard init
@@ -90,7 +90,7 @@ npx ai-dev-standard check
 ├── openspec/schemas/team-spec-driven/ ← 定制 Schema 与 4 份模板（纳入基线哈希校验）
 ├── opencode.jsonc              ← 生成或补齐 default_agent: main、skills: ["./.ai-standard/skills"]、instructions: ["./.ai-standard/agents-rules.md"]（自动加载完整规范）、tool_output（工具输出兜底上限）、mcp.servers.atlassian（Atlassian Cloud v2）
 ├── package.json                ← 追加 standard:* scripts 与 devDependencies["@fission-ai/openspec"]；仅当未检测到 openspec CLI 时才执行 npm install
-├── .opencode/agents/           ← 3 个 OpenCode Agent 定义（纳入基线哈希校验）
+├── .opencode/agents/           ← 5 个 OpenCode Agent 定义（纳入基线哈希校验）
 └── .ai-standard/
     ├── INSTALLED.json           ← 基线文件哈希清单（CLI 维护）
     ├── INDEX.md / README.md
@@ -106,7 +106,7 @@ npx ai-dev-standard check
 
 | 命令 | 作用 |
 |---|---|
-| `init` | 首次安装公共基线、3 个 OpenCode Agent 定义、生成 AGENTS.md 摘要托管区块；`opencode.jsonc` 补齐 `default_agent` / Skill 注册 / 规范指令加载（instructions）/ Confluence MCP 端点；写入 OpenSpec CLI devDependency，安装前预检项目本地 / 全局 `openspec` 命令，已装则跳过 `npm install`（不生成 `node_modules`），未装才自动安装（`--no-install` 显式跳过） |
+| `init` | 首次安装公共基线、5 个 OpenCode Agent 定义、生成 AGENTS.md 摘要托管区块；`opencode.jsonc` 补齐 `default_agent` / Skill 注册 / 规范指令加载（instructions）/ Confluence MCP 端点；写入 OpenSpec CLI devDependency，安装前预检项目本地 / 全局 `openspec` 命令，已装则跳过 `npm install`（不生成 `node_modules`），未装才自动安装（`--no-install` 显式跳过） |
 | `sync` | 升级 npm 包版本后同步基线（含 Agent 定义）；检测到项目私自修改基线时拒绝执行（`--force` 才覆盖） |
 | `check` / `doctor` | 校验版本、基线哈希、托管区块、接入配置、OpenCode Agent / default_agent / Skill 注册 / 规范指令注册（instructions）/ 工具输出上限（tool_output）/ Confluence MCP 端点、OpenSpec CLI 依赖与配置、Skill 文件与校验脚本；`--json` 输出结构化结果 |
 | `status` | 查看接入版本、漂移、是否可升级；`--json` |
@@ -132,13 +132,15 @@ git add AGENTS.md ai-standard.config.json .ai-standard .opencode/agents opencode
 
 | Agent | mode | 职责 | 权限要点 |
 |---|---|---|---|
-| `main` | `primary` | 理解需求、调度 Skill 与子 Agent、控制流程与交付门禁 | `subagent` 先 deny 全部，再只放行 `coder`/`review`；自身不写实现代码 |
+| `main` | `primary` | **只保留流程运转**：状态机与流程顺序、派单与范围收口、人工确认关口、结论口径与交付门禁、回传收录与会话收口 | `subagent` 先 deny 全部，再只放行 `requirement`/`spec`/`coder`/`review`；自身不写实现代码、不写 OpenSpec 工件、不整理文档差异 |
+| `requirement` | `subagent` | 调用 `requirement-fetch` 与 `grill-me`，获取 Confluence 正式需求、完成需求评审并产出评审报告与决策记录 | 禁止再启动子 Agent；不自行代表人工确认、不做分级；只回传结论最小集与出处指针 |
+| `spec` | `subagent` | 调用 `team-change-classify` 判 L1/L2，按 `team-spec-driven` 生成与校验 OpenSpec 工件，执行 `doc-sync` 检查点 | 禁止再启动子 Agent；不写实现代码、不替 `review` 下结论；只回传结论最小集与工件路径 + sha256 |
 | `coder` | `subagent` | 按 Main 指定的实现范围完成页面、组件、交互、业务逻辑、接口与数据实现 | 禁止再启动子 Agent；不超出派单范围；接口/数据契约须与已确认 Specs 与 Design 一致；技术栈读取 `openspec/config.yaml` 的 context 与 `.ai-standard/local/` |
 | `review` | `subagent` | 独立代码审查，输出 `PASS`/`FAIL`/`NEEDS_HUMAN_REVIEW` | **`edit`（含 write/patch）与 `shell` 全部 deny，只读审查**，从权限层落实 §1.2 第 5 条「独立质量审查」 |
 
-实现角色不再按前端/后端划分：`main` 派单时显式给出本次实现范围（端 / 模块 / 文件集合）并附带 Design 的接口契约片段，L1 或单端、单模块改动只起一个 `coder` 会话，互不相干的范围可并行派单（建议并发不超过 3 个，避免 API 限流与成本失控），跨范围契约、共享类型与文件冲突由 `main` 收口。OpenCode 运行时层面，子 Agent 默认在后台独立子会话执行，同一 Agent 可起多个实例（本机 v2.5.1 实测 2 / 3 实例并行通过）；该机制描述不写进基线 prompt，仅在此说明。
+`main` 只做编排，内容型工作按阶段下沉到 `requirement`（需求获取/评审）与 `spec`（分级/工件/doc-sync 检查点）的独立子会话：Confluence 正文、评审材料与工件全文在子会话内消化，按 §8.4 回传契约只回传结论最小集、出处指针与结论口径，长结果由 `main` 按 §7.1 落盘切片读取，不回灌编排会话前缀。人工确认关口与 Confluence 人工审核合并仍由 `main` 组织。实现角色不再按前端/后端划分：`main` 派单时显式给出本次实现范围（端 / 模块 / 文件集合）并附带 Design 的接口契约片段，L1 或单端、单模块改动只起一个 `coder` 会话，互不相干的范围可并行派单（建议并发不超过 3 个，避免 API 限流与成本失控），跨范围契约、共享类型与文件冲突由 `main` 收口。OpenCode 运行时层面，子 Agent 默认在后台独立子会话执行，同一 Agent 可起多个实例（本机 v2.5.1 实测 2 / 3 实例并行通过）；该机制描述不写进基线 prompt，仅在此说明。
 
-`model` 不写死，由项目会话继承；前后端技术栈不强制统一。项目可新增自己的 Agent 文件到 `.opencode/agents/`（不纳入基线 extra 校验），但**不得修改 3 个基线定义文件**，也不得把 `default_agent` 改为非 `main`（`check` 会判 FAIL）。
+`model` 不写死，由项目会话继承；前后端技术栈不强制统一。项目可新增自己的 Agent 文件到 `.opencode/agents/`（不纳入基线 extra 校验），但**不得修改 5 个基线定义文件**，也不得把 `default_agent` 改为非 `main`（`check` 会判 FAIL）。
 
 ### 4.2 Confluence MCP 与 OpenSpec CLI
 
@@ -161,7 +163,7 @@ OpenSpec 2.x 要求 **Node.js ≥ 22.20.0**，本包 `engines` 同步提高到�
 | `opencode.jsonc` 的 `tool_output` | 工具输出兜底上限（`max_lines` / `max_bytes`，团队默认 1200 / 40960）；项目可自定义得更严，`sync` 不覆盖，`check` 校验值有效。仅安全网，工具结果纪律由 `agents-rules.md` §7 通过 `instructions` 约束 |
 | `openspec/config.yaml` 的 `context` / `rules` / `operations` | 补充实际技术栈、业务上下文与按工件分组的团队规则（原生 CLI 会注入工件指令） |
 
-`check` 会强制校验 `version`、`package`、`reqIdPattern` 存在、OpenSpec `schema = team-spec-driven`、定制 Schema 5 个文件与 3 个 Agent 定义哈希、`opencode.jsonc` 的 `default_agent = main`、`skills` 中的 `./.ai-standard/skills` 注册、`instructions` 中的 `./.ai-standard/agents-rules.md` 注册与 `tool_output` 存在性；新装项目期望 16 PASS / 0 FAIL；项目自定义内容写入 `.ai-standard/local/`（自定义 Agent 可另取文件名放入 `.opencode/agents/`，自定义 Skill 源可追加到 `skills` 数组），**不得**削弱公共基线规则。
+`check` 会强制校验 `version`、`package`、`reqIdPattern` 存在、OpenSpec `schema = team-spec-driven`、定制 Schema 5 个文件与 5 个 Agent 定义哈希、`opencode.jsonc` 的 `default_agent = main`、`skills` 中的 `./.ai-standard/skills` 注册、`instructions` 中的 `./.ai-standard/agents-rules.md` 注册与 `tool_output` 存在性；新装项目期望 16 PASS / 0 FAIL；项目自定义内容写入 `.ai-standard/local/`（自定义 Agent 可另取文件名放入 `.opencode/agents/`，自定义 Skill 源可追加到 `skills` 数组），**不得**削弱公共基线规则。
 
 完整示例见 `examples/business-project/ai-standard.config.json`。
 
@@ -269,7 +271,7 @@ npx ai-dev-standard check --project <旧项目>
 - `@fission-ai/openspec@2.4.1` 作为业务项目 devDependency 由 `init` 写入声明、`sync` 同步版本；`init` 安装前预检项目本地 / 全局 `openspec` 命令，命令可用即跳过 `npm install`（不生成 `node_modules`），未装才安装；原生 CLI 与 `spec-driven` 由它提供，本包只分发官方 fork 的项目本地 Schema 与 4 份模板。
 - `grill-me` 为外部引入 + 团队适配 Skill：已合并上游 https://github.com/mattpocock/skills 中 `grilling` 原语的方法论核心（design tree / frontier / rounds / 推荐答案格式 / 事实自查 / 用户确认收尾），按 V1.2 裁剪为「一次聚焦一个关键问题」，并保留 MIT 许可声明（`.ai-standard/skills/grill-me/UPSTREAM-LICENSE.md`）。
 - 原生 `spec-driven` 由 `@fission-ai/openspec` 提供（本包通过业务项目 devDependency 锁定并安装）；本包分发其官方 fork 出的项目本地 Schema 与 4 份模板，不重写流转引擎；`check-schema.sh` 负责「Schema 结构 + 工件格式」两道校验。OpenCode 运行时同样由项目侧提供。
-- 本包提供 `AGENTS.md` 摘要、`.ai-standard/agents-rules.md` 完整正文、3 个 OpenCode Agent 定义、Skill、OpenSpec 项目配置模板与校验脚本，不代替 Confluence、GitLab、CI 与人工决策。Agent 定义按 OpenCode V2 格式（`.opencode/agents/*.md` + `opencode.jsonc`），`model` 由项目会话继承；Skill 文件保留在 `.ai-standard/skills/`，通过 `opencode.jsonc` 的 `skills` 数组注册给 OpenCode，不复制成第二份基线。OpenCode **不会**解析 AGENTS.md 内的文件引用，因此完整规范必须通过 `instructions` 数组注册，由运行时自动注入上下文；项目根 AGENTS.md 只保留红线摘要，业务内容写在区块外。`tool_output` 由 `init`/`sync` 写入 `opencode.jsonc` 作为平台兜底上限，仅防偶发失控；工具结果纪律由 `agents-rules.md` §7 通过 `instructions` 注入，覆盖命令输出、文件读取、外部检索与 Skill 结果，三层分工与工具能力背景见随包 `docs/team-shell-output-discipline.md`（不进基线 prompt）。并列的 §8「会话与上下文交接纪律」管上下文的**输入侧污染**（权威来源准入、交接最小集、压缩/恢复/跨阶段时的会话收口触发、禁止跨会话继承、派单输入白名单），§7 管**长度侧累积**，两者互补、不得互相替代；两侧分工见随包 `docs/team-context-handoff-discipline.md`。
+- 本包提供 `AGENTS.md` 摘要、`.ai-standard/agents-rules.md` 完整正文、5 个 OpenCode Agent 定义、Skill、OpenSpec 项目配置模板与校验脚本，不代替 Confluence、GitLab、CI 与人工决策。Agent 定义按 OpenCode V2 格式（`.opencode/agents/*.md` + `opencode.jsonc`），`model` 由项目会话继承；Skill 文件保留在 `.ai-standard/skills/`，通过 `opencode.jsonc` 的 `skills` 数组注册给 OpenCode，不复制成第二份基线。OpenCode **不会**解析 AGENTS.md 内的文件引用，因此完整规范必须通过 `instructions` 数组注册，由运行时自动注入上下文；项目根 AGENTS.md 只保留红线摘要，业务内容写在区块外。`tool_output` 由 `init`/`sync` 写入 `opencode.jsonc` 作为平台兜底上限，仅防偶发失控；工具结果纪律由 `agents-rules.md` §7 通过 `instructions` 注入，覆盖命令输出、文件读取、外部检索与 Skill 结果，三层分工与工具能力背景见随包 `docs/team-shell-output-discipline.md`（不进基线 prompt）。并列的 §8「会话与上下文交接纪律」管上下文的**输入侧污染**（权威来源准入、交接最小集、压缩/恢复/跨阶段时的会话收口触发、禁止跨会话继承、派单输入白名单），§7 管**长度侧累积**，两者互补、不得互相替代；两侧分工见随包 `docs/team-context-handoff-discipline.md`。
 - **Context Management V1.0 是独立可选运行时能力，不是新的 SDD 阶段**：`context-management/` 随包分发但不进公共基线，插件仅 opt-in。在阶段完成事件（`session.execution.succeeded` / `session.idle` 等运行时候选信号 + `openspec status --json` 权威事实）上做确定性交接，默认 **New Session 为主、Compaction 兜底**：新会话不设 `parentID`、不 fork、不导入历史，只经 `instructions.entry.put` 注入 Stage Context Handoff 最小集；Compaction 通过 `hook("compaction")` 的 `event.result` 提供确定性摘要跳过模型压缩。REQ ID / Confluence URL / 版本 / 需求追溯关系由 Handoff 第 1 节承载，在每次阶段完成事件现场从 `openspec list --json` 与 `proposal.md` 必填行解析（无需在 `opencode.jsonc` 手配 REQ / Change / Confluence 信息）；已确认业务规则在第 2 节以 IMMUTABLE 只读引用 + 双哈希保护，压缩或摘要不得改写。不修改 OpenSpec Schema 与阶段依赖、不新增阶段 / 工件 / 门禁 / `check` 项、不拦截主循环消息与权限、`check` 仍 16 PASS。详见 `context-management/README.md`。
 - 不自动修改 Confluence 正式内容；文档同步遵循「新增章节、人工审核、人工合并」。
 - **Optimization 是独立诊断能力，不是新的 SDD 阶段**：`optimization/`（方法、模板、说明）与 `skills/team-optimization/SKILL.md` 随包分发但不进公共基线，仅由开发人员主动加载触发，用于分析 Token 消耗、上下文来源合理性与 Agent 执行效率并输出 Markdown 报告。它不修改 OpenSpec Schema 与阶段依赖、不改变 Proposal / Specs / Tasks / Verify / Archive 流程、不新增阶段 / 工件 / 门禁 / `check` 项、不要求日常 Agent 自动加载；对每请求固定前缀与 `check` 16 PASS 零影响。优先复用 OpenCode 本地 Session 数据与既有 Usage Lens 分析能力，不重复开发 Token 统计能力；区分真实统计与估算、不可用指标明确标记、不把 Cache Read 直接认定为浪费。**只提供分析和修改建议，所有优化建议需人工确认后才能实施**。详见 `optimization/README.md`。
@@ -277,7 +279,7 @@ npx ai-dev-standard check --project <旧项目>
 ## 10. 本地验证
 
 ```bash
-npm test            # 24 个端到端用例：init/check/status/sync/check-commit/hooks/check-schema/agents/Skill 注册/规范指令/工具输出上限/会话交接纪律/MCP 与依赖/CLI 安装预检/升级迁移/定制 Schema/L1 快速通道口径/发布包边界/工具结果纪律扩面/上限值校验/Optimization 独立分发边界/Context Management V1.0
+npm test            # 25 个端到端用例：init/check/status/sync/check-commit/hooks/check-schema/agents/Skill 注册/规范指令/工具输出上限/会话交接纪律/MCP 与依赖/CLI 安装预检/升级迁移/定制 Schema/L1 快速通道口径/发布包边界/工具结果纪律扩面/上限值校验/Optimization 独立分发边界/Context Management V1.0/Main Agent 编排化与两个内容型子 Agent
 npm run pack:check  # 确认 npm 包分发文件
 ```
 

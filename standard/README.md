@@ -24,7 +24,7 @@
     └── scripts/               build-config.sh / check-schema.sh（校验 Schema 结构 + 委托原生 validate）
 ```
 
-**外部基线（不落在 `.ai-standard/`）**：npm 包中的 `standard/opencode/agents/` 按 OpenCode 约定安装到业务项目 `.opencode/agents/`（3 个定义：main / coder / review）；`standard/openspec/schemas/team-spec-driven/` 按 OpenSpec 约定安装到业务项目 `openspec/schemas/team-spec-driven/`（`schema.yaml` + 4 份模板）。这两类共 8 个文件纳入 `INSTALLED.json` 的 `externalFiles` 哈希校验，`sync` 会同步、`check` 会校验。项目可另取文件名新增自定义 Agent，但不得直接改动定制 Schema 与 4 份模板。
+**外部基线（不落在 `.ai-standard/`）**：npm 包中的 `standard/opencode/agents/` 按 OpenCode 约定安装到业务项目 `.opencode/agents/`（5 个定义：main / requirement / spec / coder / review）；`standard/openspec/schemas/team-spec-driven/` 按 OpenSpec 约定安装到业务项目 `openspec/schemas/team-spec-driven/`（`schema.yaml` + 4 份模板）。这两类共 10 个文件纳入 `INSTALLED.json` 的 `externalFiles` 哈希校验，`sync` 会同步、`check` 会校验。项目可另取文件名新增自定义 Agent，但不得直接改动定制 Schema 与 4 份模板。
 
 ## 职责划分
 

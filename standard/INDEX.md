@@ -7,7 +7,7 @@
 | 层 | 目录/文件 | 职责 |
 |---|---|---|
 | 行为约束 | `AGENTS.md`（项目根，摘要）+ `agents-rules.md`（完整正文） | 约束 AI 如何工作；正文由 `opencode.jsonc` 的 `instructions` 自动加载 |
-| Agent 定义 | `.opencode/agents/`（项目根） | 3 个 OpenCode Agent（main / coder / review）的可执行定义与权限隔离 |
+| Agent 定义 | `.opencode/agents/`（项目根） | 5 个 OpenCode Agent（main / requirement / spec / coder / review）的可执行定义与权限隔离 |
 | 流程能力 | `skills/` | 封装具体执行方法 |
 | 通用规则 | `common/rules/` | 强制行为约束 |
 | 质量标准 | `common/standards/` | 统一技术与质量要求 |

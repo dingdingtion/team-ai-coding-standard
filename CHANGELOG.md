@@ -1,5 +1,22 @@
 # Changelog
 
+## 2.11.0
+
+把 Main Agent 的**内容型职能**按阶段拆成两个子 Agent，Main 退为**纯编排器**（只保留整个流程的运转）；不改变流程顺序、工件、门禁与 `check` 项。
+
+- **问题**：2.7.0 usage-lens 实测（REQ-20261224-001）显示 31.57M tokens / 210 步 / 平均 ~150k 每步，`main` 单会话 136 步占 67.4%，`read` 增量 240.92k 产生 8.03M 重读成本；每 1 token 早期插入约在余下 33 步被反复重读。固定开销 13.06k/请求里团队规范仅 3.16k（总量 2.1%），**精简规范正文没有杠杆**；按 `optimization/methods/context-audit.md` 的杠杆排序，「阶段换会话 / 交接产物复用」是第一杠杆。根因是 `main` 作为唯一 primary 会话，把「流程运转」与「内容生产」混在同一会话，步数与前缀不可控。
+- **新增**（2 个外部基线文件，落在 `standard/opencode/agents/`，由 `init` / `sync` 安装到项目 `.opencode/agents/`）：
+  - `requirement.md`（**Requirement Agent · 需求与评审**）：`mode: subagent`，`subagent` 全 deny；调用 `requirement-fetch` 获取 Confluence 正式需求、调用 `grill-me` 完成评审并产出需求评审报告与需求决策记录（已确认决策 / 待确认事项 / 需求范围调整 / 评审结论），按 `grill-me` §6 沉淀到 Confluence「需求评审与决策记录」5.1–5.4；逐轮问题由 Main 转呈用户、答复作为增量派单回传同一子会话，**人工确认关口与 Confluence 人工审核合并归 Main**（子 Agent 后台会话不直接与用户交互、不自行代表人工确认）；L1 轻量确认记录例外按 `02-decision-and-review.md` §6 执行。
+  - `spec.md`（**Spec Agent · 工件与分级**）：`mode: subagent`，`subagent` 全 deny；调用 `team-change-classify` 判 L1/L2，L2 按 `team-spec-driven` 生成并校验 `Proposal → Specs → Design（按需）→ Tasks` 工件（`check-schema.sh` / `openspec validate --strict`），Proposal 必填追溯信息对齐 `templates/proposal.md`，执行 `doc-sync` 三检查点（L1 仅交付前一次轻量检查）。
+- **回传契约（收益能否兑现的关键）**：两个新 Agent 按 §8.4 以**单次完整文本**作为最后一条回复，只回传**结论最小集 + 出处指针（路径 + sha256）+ `PASS`/`FAIL`/`NEEDS_HUMAN_REVIEW`/`BLOCKED` 口径**；不回传 Confluence 正文、评审问答、工件全文与文档差异全文，长报告由 Main 收录后按 §7.1 落盘切片读取。派单输入白名单（§8.4）扩为 REQ ID、Confluence URL 与版本、已人工确认的决策指针、实现范围与 Design 契约片段、权威工件路径与阶段结论；不带聊天记录整段、上一会话完整输出与未确认决策。空回传仍按 §8.4 标 `BLOCKED`、续接原会话补一次输出请求，Main 不代下结论。
+- **Main 编排化**：`standard/opencode/agents/main.md` 的 `subagent` 白名单由 `coder` / `review` 扩为 `requirement` / `spec` / `coder` / `review`；调度顺序改为派单式（`REQ ID → requirement → 人工确认 → spec → coder（按范围，≤3 并行）→ 验证 → review → git-workflow-guard → Commit/MR → CI → 交付归档`）。Main 只保留流程顺序与跳步控制、派单范围与跨范围契约收口、人工确认关口、结论口径与交付门禁判定、回传收录与落盘、§8.2 会话收口触发；**不亲自读 Confluence 正文、不做评审/分级、不写 OpenSpec 工件、不整理文档差异、不写实现代码、不替 `review` 下结论**。
+- **规范与文档同步**：`standard/agents-rules.md` §3 步骤标注执行主体、§4 分工表改为 5 行并补内容型子 Agent 说明、§8.4 派单白名单与回传契约覆盖 4 个子 Agent；`standard/AGENTS.md` 摘要「Agent 分工」行、`standard/README.md` / `standard/INDEX.md`、README §4.1 表格与目录树/边界/测试数、示例工程 README 与 config、`docs/team-training-6.1-agent-roles.md`（§6.1 建议修订稿升级为五角色、对照表增 2.11.0 列、FAQ 与检查清单同步；2.1.0 的 4→3 对照保留为历史事实）、三篇 `docs/` 配套版本与检查清单、`context-management/README.md` 与 Optimization 方法文档中的 Agent 举例同步。
+- **口径边界**：**不新增 SDD 阶段 / 工件 / 门禁 / `check` 项**，仍是 16 PASS / 0 FAIL；不改 OpenSpec `schema.yaml` / `config.yaml` / 4 份模板 / 5 个团队 Skill / `opencode.jsonc` 团队项（`default_agent: main`、`skills`、`instructions`、`tool_output`、Confluence MCP）/ Git Hook / 交付门禁 8 条 / L1 快速通道与流程回退口径；Main 不写实现、`review` 只读隔离、实现与审查分离、Confluence 唯一权威均不变。新增的是**Agent 层按阶段拆分**，不是新增研发阶段。基线 29 文件（`.ai-standard/` 内）不变，外部基线 8 → 10 文件，npm 包 77 → 79 文件。
+- **CLI**：`lib/commands/check.js` 的「OpenCode Agents」项名单由硬编码改为 `opencode.agentNames()` 动态生成（main 优先、其余字母序），避免角色结构变化后文案漂移；`agentNames()` / `agentFiles()` / `installAgents()` / `sync` 的 `opencode.agents` 同步仍由 `standard/opencode/agents/` 自动派生，无需改代码。
+- **版本同步**：`package.json` / `standard/openspec/openspec-version` / `examples/business-project/ai-standard.config.json` 与两处安装命令升到 2.11.0；README 版本图 / 目录树 / §4.1 / §9 边界 / §10 测试数、三篇 `docs/` 配套版本与检查清单同步到 2.11.0 / 79 文件 / 25 用例；历史版本陈述保留为事实。
+- **测试**：新增 1 个用例（5 个 Agent 定义落盘、`externalFiles` 10 项、基线 29 文件、Main 白名单 4 个、两个新 Agent 的 subagent/deny/输入白名单/回传契约/人工确认口径、正文与摘要同步、check 16 PASS 且名单动态、Skill 仍 5 个、`opencode.jsonc` 团队项不变、包 79 文件），并同步既有断言（init 落盘文件列表、`externalFiles` 8→10、`opencode.agents` 名单、四处包文件数 77→79、测试数 24→25）；`npm test` 25/25 通过；`npm run pack:check` 79 文件。
+- **升级注意**：`npm install -D @team/ai-dev-standard@2.11.0 && npx ai-dev-standard sync && npx ai-dev-standard check`。`sync` 按 `externalAdded` 补装 `requirement.md` / `spec.md`、同步 `ai-standard.config.json` 的 `version` 与 `opencode.agents`、更新 `AGENTS.md` 托管区块；**无新增 `.ai-standard/` 内落盘基线文件**。Context Management V1.0 的判定表仍只覆盖 `proposal → specs → design → tasks → apply` 与 `verification` / `review`，且明确不覆盖子 Agent 会话内部；`requirement` 阶段的自动换会话若需运行时支持，须另按非 OpenSpec 阶段的结论产物判据扩展，本次不改插件、不新增阶段。token 收益**不承诺幅度**，须下一轮同口径用量数据对照 `read` 重读 8.03M / 每步前缀 ~150k / main 占比 67.4% 三个基线指标验证。
+
 ## 2.10.1
 
 修复 **Context Management V1.0 追溯锚手配问题**：REQ ID、Confluence URL/版本、OpenSpec Change 都是研发流程产物，不是 OpenCode 启动配置；2.10.0 要求在 `opencode.jsonc` 的 `plugins[].options` 手配这些字段，与 §0 / §8.1「权威来源是 Confluence 与 OpenSpec 工件」及 `main.md` 的流程时序（Change 在 Proposal 阶段才由 `openspec new change` 创建）冲突，导致每换一个 REQ 都要改配置并重启服务。

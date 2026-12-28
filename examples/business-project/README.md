@@ -11,7 +11,7 @@ business-project/
 ├── openspec/config.yaml          # schema: team-spec-driven，context / rules 注入团队与技术栈约束
 ├── openspec/schemas/team-spec-driven/   # 定制 Schema 与 4 份模板（团队基线，禁改）
 ├── opencode.jsonc                # default_agent: main + skills: ["./.ai-standard/skills"] + instructions: ["./.ai-standard/agents-rules.md"] + mcp.servers.atlassian
-├── .opencode/agents/             # 3 个 Agent 定义（main/coder/review）
+├── .opencode/agents/             # 5 个 Agent 定义（main/requirement/spec/coder/review）
 ├── .ai-standard/
 │   ├── agents-rules.md          # 团队规范完整正文（instructions 自动加载，禁改）
 │   └── local/
@@ -30,12 +30,12 @@ business-project/
 - 可另取文件名在 `.opencode/agents/` 新增项目自定义 Agent；`opencode.jsonc` 的 `default_agent` 必须为 `main`，`skills` 必须含 `./.ai-standard/skills`，`instructions` 必须含 `./.ai-standard/agents-rules.md`（完整规范由它自动加载，AGENTS.md 内的引用不会生效），`mcp.servers` 必须含 `atlassian` → `https://mcp.atlassian.com/v2/mcp`（均可追加项目自己的条目，不得删团队条目）。
 - MCP 凭据不写进项目：首次执行 `opencode mcp auth atlassian` 完成 OAuth，`opencode mcp list` 确认连接；未授权时 `requirement-fetch` 会标记 `BLOCKED`。
 - `@fission-ai/openspec@2.4.1` 由 `init` 写入 devDependencies（Node ≥ 22.20.0）；`init` 先预检项目本地 / 全局 `openspec` 命令，已装则跳过 `npm install`、不生成 `node_modules`，版本不符只给提示；离线或未装时用 `init --no-install` 后手动 `npm install`。
-- **不得**删除 `reqIdPattern`、修改 `openspec.schema`、直接改动 `.ai-standard/` 公共基线、3 个 Agent 定义或 `openspec/schemas/team-spec-driven/` 定制 Schema；`npx ai-dev-standard check` 会对这些行为报错。
+- **不得**删除 `reqIdPattern`、修改 `openspec.schema`、直接改动 `.ai-standard/` 公共基线、5 个 Agent 定义或 `openspec/schemas/team-spec-driven/` 定制 Schema；`npx ai-dev-standard check` 会对这些行为报错。
 
 ## 命令速查
 
 ```bash
-npm install -D @team/ai-dev-standard@2.10.1
+npm install -D @team/ai-dev-standard@2.11.0
 npx ai-dev-standard init
 npx ai-dev-standard hooks          # 可选
 npx ai-dev-standard check

@@ -1,7 +1,7 @@
 # Context Management V1.0
 
 > 随 `@team/ai-dev-standard` 分发于 `context-management/`；**独立模块，不是新的 SDD 阶段**。
-> 配套版本 `@team/ai-dev-standard@2.10.1`。OpenCode 运行时侧按 **V2 插件 API（本机 2.6.7）** 实现，仅 **opt-in** 启用；**REQ ID / Confluence URL 与版本 / Change ID 均为流程产物，运行时从权威工件自动解析，无需在 `opencode.jsonc` 手配**。
+> 配套版本 `@team/ai-dev-standard@2.11.0`。OpenCode 运行时侧按 **V2 插件 API（本机 2.6.7）** 实现，仅 **opt-in** 启用；**REQ ID / Confluence URL 与版本 / Change ID 均为流程产物，运行时从权威工件自动解析，无需在 `opencode.jsonc` 手配**。
 
 ## 1. 解决什么问题
 
@@ -93,7 +93,7 @@ npx ai-dev-standard context plan --file <handoff.md> [--strategy compaction]
 
 ## 7. 边界（需求 9 / 10）
 
-- **不改**：`schema.yaml`（4 artifact / `requires` / `apply`）、`openspec/config.yaml`、3 个 Agent 定义、5 个团队 Skill、`AGENTS.md` 摘要、`agents-rules.md` §7/§8 正文、`opencode.jsonc` 团队项、`check` 16 项、Git Hook 与交付门禁。
+- **不改**：`schema.yaml`（4 artifact / `requires` / `apply`）、`openspec/config.yaml`、5 个 Agent 定义、5 个团队 Skill、`AGENTS.md` 摘要、`agents-rules.md` §7/§8 正文、`opencode.jsonc` 团队项、`check` 16 项、Git Hook 与交付门禁。
 - **不进**：`standard/`、`INSTALLED.json` 基线哈希清单、`init` / `sync` 安装清单、第 6 个团队 Skill、`core/skill-guidance` 固定前缀。
 - **不新增**：SDD 阶段、工件、门禁、`check` 项、`experimental/automation` 依赖。
 - 插件不拦截 `prompt` admission、不改写主循环 `messages`、不改权限/模型/工具集；判定不 PASS 时完全不动作。

@@ -32,4 +32,4 @@ L2 变更走 OpenSpec `Proposal → Specs → Design（按需）→ Tasks → Ap
 
 ## Agent 分工
 
-Main Agent 调度（不写实现代码）；Coder Agent 按派单范围实现；Review Agent 只读审查。3 个定义位于 `.opencode/agents/`，`default_agent: main`。
+Main Agent 只保留流程运转（编排、派单、人工确认关口、门禁收口，不写实现代码与工件）；Requirement Agent 需求获取与评审；Spec Agent 变更分级与 OpenSpec 工件、doc-sync 检查点；Coder Agent 按派单范围实现；Review Agent 只读审查。子会话只回传结论最小集与出处指针，不回灌正文全文（完整约束见 `.ai-standard/agents-rules.md` §8.4）。5 个定义位于 `.opencode/agents/`，`default_agent: main`。

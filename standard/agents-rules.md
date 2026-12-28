@@ -53,15 +53,15 @@
 
 涉及两个及以上独立 Git 仓库时，按 `.ai-standard/common/rules/06-cross-repository-collaboration.md` 执行；单仓库项目继续按既有规则执行，不新增额外步骤。
 
-主 Agent（Main Agent）负责调度，不得跳步：
+Main Agent 负责**整个流程的运转**（编排、派单、人工确认关口、结论口径与门禁收口、回传收录与会话收口），内容型阶段由专业子 Agent 在独立子会话执行，不得跳步：
 
-1. 用户提供 **REQ ID** → 调用 `requirement-fetch` 通过 Confluence MCP 获取正式需求（不需要人工提供 URL）。
-2. 调用 `grill-me` 完成需求评审，输出**需求评审报告**与**需求决策记录**，决策沉淀到原 Confluence REQ 文档的「需求评审与决策记录」章节（5.1 评审结论 / 5.2 已确认决策 / 5.3 未确认事项 / 5.4 需求范围调整）。
-3. **人工确认**评审结论后，调用 `team-change-classify` 判定 L1 / L2。
-4. L1：必要的需求确认 → 代码实现 → 轻量验证 → 交付前一次轻量 `doc-sync` → 独立 Review → Git Commit/MR → CI → 交付（不建完整 OpenSpec Change、不执行 Archive）。
-5. L2：OpenSpec `Proposal → Specs → Design（按需）→ Tasks → Apply → Verification → Archive`，并完成 Verification、完整 `doc-sync`、独立 Review、CI、人工文档合并后才可归档交付。
-6. 提交前调用 `git-workflow-guard` 校验分支、Commit、REQ ID 关联及提交规范。
-7. 按级别调用 `doc-sync`：L2 执行开发前 / 开发中 / 交付前三个检查点；L1 仅在交付前执行一次轻量检查。
+1. 用户提供 **REQ ID** → 派单 `requirement` 调用 `requirement-fetch` 通过 Confluence MCP 获取正式需求（不需要人工提供 URL）。
+2. 由 `requirement` 调用 `grill-me` 完成需求评审，输出**需求评审报告**与**需求决策记录**，决策沉淀到原 Confluence REQ 文档的「需求评审与决策记录」章节（5.1 评审结论 / 5.2 已确认决策 / 5.3 未确认事项 / 5.4 需求范围调整）；逐轮问题由 Main 转呈用户、答复作为增量派单回传该子会话。
+3. **Main 组织人工确认**评审结论后，派单 `spec` 调用 `team-change-classify` 判定 L1 / L2。
+4. L1：必要的需求确认 → 由 `coder` 按范围代码实现 → 轻量验证 → 交付前一次轻量 `doc-sync` → 独立 Review → Git Commit/MR → CI → 交付（不建完整 OpenSpec Change、不执行 Archive）。
+5. L2：由 `spec` 按 `team-spec-driven` 完成 OpenSpec `Proposal → Specs → Design（按需）→ Tasks` 工件，由 `coder` 按范围 Apply；流程为 `Proposal → Specs → Design（按需）→ Tasks → Apply → Verification → Archive`（Archive 由 Main 组织），并完成 Verification、完整 `doc-sync`、独立 Review、CI、人工文档合并后才可归档交付。
+6. 提交前由 Main 调用 `git-workflow-guard` 校验分支、Commit、REQ ID 关联及提交规范。
+7. 按级别由 `spec` 执行 `doc-sync`：L2 执行开发前 / 开发中 / 交付前三个检查点；L1 仅在交付前执行一次轻量检查。
 
 **L1 快速通道**：L1 不减少流程顺序与红线，只减免完整 OpenSpec 工件、完整验证、评审/文档交付物深度与不必要的人工文档动作；独立 Review 与 CI 必须保留且可并行，L1 审查命中 L2 判定信号时 `FAIL` 并重新分级。评审阶段深度、doc-sync 深度、追溯链、Confluence 同步例外与 L1→L2 升级动作统一见 `.ai-standard/common/rules/03-change-classification.md` §6。
 
@@ -71,16 +71,19 @@
 
 | Agent | 职责 | 禁止事项 |
 |---|---|---|
-| Main Agent | 理解需求、调度 Skill 与 Agent、按变更范围派单、控制流程 | 跳过需求确认与质量门禁；自己写实现代码 |
+| Main Agent | **只保留流程运转**：状态机与流程顺序、派单与范围收口、人工确认关口、结论口径与交付门禁、回传收录与会话收口 | 跳过需求确认与质量门禁；自己写实现代码、写 OpenSpec 工件、整理文档差异 |
+| Requirement Agent（需求与评审） | 调用 `requirement-fetch` 与 `grill-me`，获取 Confluence 正式需求、完成需求评审并产出评审报告与决策记录 | 自行决定业务规则；代替人工确认；做变更分级或创建 OpenSpec 工件 |
+| Spec Agent（工件与分级） | 调用 `team-change-classify` 判定 L1 / L2，按 `team-spec-driven` 生成与校验 OpenSpec 工件，执行 `doc-sync` 检查点 | 写实现代码；替 `review` 下结论；跳过人工确认与门禁 |
 | Coder Agent（实现 Agent） | 按 Main 指定的实现范围完成页面、组件、交互、业务逻辑、接口与数据实现 | 自行决定业务规则；擅改接口契约；超出派单范围 |
 | Review Agent | 独立代码审查 | 沿用开发 Agent 对自身实现的判断 |
 
-3 个 Agent 的**可执行定义**由 `@team/ai-dev-standard` 按 OpenCode V2 格式安装到 `.opencode/agents/`（`main.md` / `coder.md` / `review.md`），并在 `opencode.jsonc` 中设置 `default_agent: main`：
+5 个 Agent 的**可执行定义**由 `@team/ai-dev-standard` 按 OpenCode V2 格式安装到 `.opencode/agents/`（`main.md` / `requirement.md` / `spec.md` / `coder.md` / `review.md`），并在 `opencode.jsonc` 中设置 `default_agent: main`：
 
-- `main` 为 `primary`，`subagent` 权限只放行 `coder` / `review`；自身不写实现代码。派单时须显式给定本次实现范围（端 / 模块 / 文件集合）并附带 Design 中对应的接口契约片段；L1 或单端、单模块改动只起一个 `coder` 会话，互不相干范围可并行派单（建议并发不超过 3 个），跨范围契约、共享类型与文件冲突由 `main` 收口。
+- `main` 为 `primary`，`subagent` 权限只放行 `requirement` / `spec` / `coder` / `review`；自身不写实现代码、不写 OpenSpec 工件、不整理文档差异。派单时须显式给定本次实现范围（端 / 模块 / 文件集合）并附带 Design 中对应的接口契约片段；L1 或单端、单模块改动只起一个 `coder` 会话，互不相干范围可并行派单（建议并发不超过 3 个），跨范围契约、共享类型与文件冲突由 `main` 收口。
+- `requirement` 与 `spec` 为按阶段划分的**内容型**子 Agent，各自在独立子会话中消化 Confluence 正文、评审材料与工件全文，只回传结论最小集与出处指针；人工确认关口与 Confluence 人工审核合并由 `main` 组织。
 - `review` 的 `edit`（含 write/patch）与 `shell` 权限全部 deny，**只读审查**，从权限层保障独立质量审查原则。
 - `coder` 根据项目实际技术栈执行，技术栈信息来自 `openspec/config.yaml` 的 `context` 与 `.ai-standard/local/`；不自行扩展实现范围。
-- 项目可新增自定义 Agent 文件，但不得修改 3 个基线定义或把 `default_agent` 改为非 `main`。
+- 项目可新增自定义 Agent 文件，但不得修改 5 个基线定义或把 `default_agent` 改为非 `main`。
 
 ## 5. 交付门禁（缺一不可）
 
@@ -153,9 +156,9 @@
 
 **8.4 Agent 派单与子会话**
 
-- Main 给 `coder` / `review` 派单时，输入侧只给：实现范围、Design 接口契约片段、REQ ID、权威工件路径与阶段结论；不得把聊天记录整段、未确认决策与无关历史输出带入子会话（§4）。
-- 子会话结论回传后由 Main 按 8.1 核对权威来源再收口，不得直接当作正式决策；`review` 只读审查的输入同样只取权威工件与当前改动。
-- **回传契约**：`coder` / `review` 的结论须以**单次完整文本**作为子会话最后一条回复输出，不得拆分片、不得只写在思考过程或工具调用里、不得以「审查完成」之类收尾语代替结论；`review` 报告末尾须含 §6 的最终结论（`PASS` / `FAIL` / `NEEDS_HUMAN_REVIEW` 之一）。
+- Main 给 `requirement` / `spec` / `coder` / `review` 派单时，输入侧只给：实现范围、Design 接口契约片段、REQ ID、Confluence URL 与版本、已人工确认的决策指针、权威工件路径与阶段结论；不得把聊天记录整段、未确认决策与无关历史输出带入子会话（§4）。
+- 子会话结论回传后由 Main 按 8.1 核对权威来源再收口，不得直接当作正式决策；`review` 只读审查的输入同样只取权威工件与当前改动。`requirement` / `spec` 的**人工确认关口与 Confluence 人工审核合并归 Main**，子会话不直接与用户交互、不自行代表人工确认。
+- **回传契约**：`requirement` / `spec` / `coder` / `review` 的结论须以**单次完整文本**作为子会话最后一条回复输出，不得拆分片、不得只写在思考过程或工具调用里、不得以「审查完成」之类收尾语代替结论；`review` 报告末尾须含 §6 的最终结论（`PASS` / `FAIL` / `NEEDS_HUMAN_REVIEW` 之一）。内容型子 Agent 只回传结论最小集与出处指针（路径 + sha256），**不回传 Confluence 正文、评审问答、工件全文与文档差异全文**，由 Main 按 7.1 落盘切片读取，避免把膨胀前缀搬进编排会话。
 - **落点收口**：`review` 的 `edit` / `shell` 权限已 deny（§4），其报告不自行落盘；由 Main 收录并写入 8.2 要求的可追溯位置，需要时再按 7.1 落盘切片读取，以此满足「交接产物不得只留在聊天记录里」，不要求 review 写文件。
 - **空回传处理**：子会话结束但结论为空、缺最终结论字段或只有状态标记时，Main 按 §6 标记 `BLOCKED`，不得默认放行、不得代替子 Agent 下结论；续接**原会话**追加一次仅要求输出完整结论的请求（不带结论暗示、不重新派单），仍为空则按 §5 交付门禁不满足回退到独立 Review 阶段（§3 流程回退）。
 

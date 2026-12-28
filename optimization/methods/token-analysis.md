@@ -40,7 +40,7 @@ sqlite3 "file:$DB?mode=ro" ".schema session_part"
 | Cache Read Token | 命中缓存的前缀重读 | 标 `N/A` + 原因 |
 | Cache Write Token | 写入缓存 | 标 `N/A` + 原因 |
 | Reasoning Token | 思考 token | **数据可用时才给**，否则标 `N/A`，不得用总量倒推 |
-| Agent 消耗分布 | main / coder / review 等会话归属 | 无法关联 Agent 时标「数据缺失」 |
+| Agent 消耗分布 | main / requirement / spec / coder / review 等会话归属 | 无法关联 Agent 时标「数据缺失」 |
 | Model 消耗分布 | 按模型聚合 | 模型字段缺失时标「数据缺失」 |
 | Session 消耗排行 | 按会话聚合 | — |
 | 各阶段消耗分布 | Proposal / Specs / Tasks / Verify / Archive 等 | **数据可用时才给**；无法准确关联 REQ、Agent 与 SDD 阶段时明确标记数据缺失，**不允许推测** |

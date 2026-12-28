@@ -55,7 +55,7 @@
 | 范围 | V1.0 优先级 | 说明 |
 |---|---|---|
 | 单次 Session | 优先 | 分析一次具体开发会话 |
-| 单个 REQ | 优先 | 分析一个完整需求开发过程（通常由 main / coder / review 多个 Session 组成） |
+| 单个 REQ | 优先 | 分析一个完整需求开发过程（通常由 main / requirement / spec / coder / review 多个 Session 组成） |
 | 时间范围 | 次优先 | 分析指定时间段内的 Token 消耗 |
 
 **数据缺失口径**：如果现有数据无法准确关联 REQ、Agent 和 SDD 阶段，必须明确标记「数据缺失 / 不可用」，**不允许推测**。阶段消耗分布、Reasoning Token 等仅在数据可用时给出，否则标 `N/A`。

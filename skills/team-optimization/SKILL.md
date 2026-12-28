@@ -100,7 +100,7 @@ conclusion: PASS | FAIL | NEEDS_HUMAN_REVIEW | BLOCKED
 
 ## 约束边界
 
-- 不修改 `standard/` 下任何基线、`AGENTS.md` 托管区块、OpenSpec Schema / 模板、3 个 Agent 定义、`opencode.jsonc` 团队配置项、CLI 与 `check` 项。
+- 不修改 `standard/` 下任何基线、`AGENTS.md` 托管区块、OpenSpec Schema / 模板、5 个 Agent 定义、`opencode.jsonc` 团队配置项、CLI 与 `check` 项。
 - 不写入 `.ai-standard/` 公共基线目录，不写入 OpenSpec 工件目录；报告放项目自有的评审/度量位置。
 - 不代替 `doc-sync`、`git-workflow-guard`、独立 Review Agent 或 CI 门禁。
 - 不因「cache 占比高」或「内容重复」单独给出浪费结论；必要性一律结合当前任务判断。

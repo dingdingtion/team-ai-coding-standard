@@ -26,7 +26,7 @@
 | REQ ID | `<可获取则填，否则「数据缺失（原因）」>` |
 | Session ID | `<多个会话逐个列出>` |
 | 使用模型 | `<按会话列出；缺失则标数据缺失>` |
-| Agent | `<main / coder / review 及归属；无法关联则标数据缺失>` |
+| Agent | `<main / requirement / spec / coder / review 及归属；无法关联则标数据缺失>` |
 | 分析时间范围 | `<起止时间>` |
 | 步数 / 会话数 | `<n 步 / m 会话>` |
 

@@ -1,7 +1,7 @@
 {
   "$comment": "示例：项目既有 Git Hook 要求 User Story ID + 既有提交规范时的适配配置。由 npx ai-dev-standard init 生成后可按需调整。",
   "package": "@team/ai-dev-standard",
-  "version": "2.10.1",
+  "version": "2.11.0",
   "specDocVersion": "V1.2",
   "baselineDir": ".ai-standard",
   "overlayDir": ".ai-standard/local",
@@ -15,7 +15,7 @@
     "agentsDir": ".opencode/agents",
     "config": "opencode.jsonc",
     "defaultAgent": "main",
-    "agents": ["main", "coder", "review"]
+    "agents": ["main", "coder", "requirement", "review", "spec"]
   },
   "reqIdPattern": "REQ-[0-9]{8}-[0-9]{3}",
   "userStoryIdPattern": "US-[0-9]{4,6}",

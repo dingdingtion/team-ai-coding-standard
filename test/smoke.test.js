@@ -61,7 +61,8 @@ test('init 安装完整基线并保留项目原有 AGENTS.md 内容', () => {
       'openspec/schemas/team-spec-driven/templates/design.md',
       'openspec/schemas/team-spec-driven/templates/tasks.md',
       'opencode.jsonc',
-      '.opencode/agents/main.md', '.opencode/agents/coder.md', '.opencode/agents/review.md'
+      '.opencode/agents/main.md', '.opencode/agents/requirement.md', '.opencode/agents/spec.md',
+      '.opencode/agents/coder.md', '.opencode/agents/review.md'
     ]) assert.ok(fs.existsSync(path.join(dir, f)), '缺少 ' + f);
 
     const agents = fs.readFileSync(path.join(dir, 'AGENTS.md'), 'utf8');
@@ -127,7 +128,7 @@ test('init 安装完整基线并保留项目原有 AGENTS.md 内容', () => {
 
     const state = JSON.parse(fs.readFileSync(path.join(dir, '.ai-standard', 'INSTALLED.json'), 'utf8'));
     assert.equal(Object.keys(state.files).length, 29);
-    assert.equal(Object.keys(state.externalFiles).length, 8); // 3 个 Agent + 5 个定制 Schema 文件
+    assert.equal(Object.keys(state.externalFiles).length, 10); // 5 个 Agent + 5 个定制 Schema 文件
   } finally { rmrf(dir); }
 });
 
@@ -376,7 +377,7 @@ test('§8 会话与上下文交接纪律随基线注入、与 §7 并列且不�
     });
     assert.equal(packed.status, 0, packed.stderr);
     const entries = JSON.parse(packed.stdout)[0].files.map((f) => f.path);
-    assert.equal(entries.length, 77);
+    assert.equal(entries.length, 79);
     for (const doc of ['docs/team-training-6.1-agent-roles.md', 'docs/team-shell-output-discipline.md', 'docs/team-context-handoff-discipline.md']) {
       assert.ok(entries.includes(doc), '随包文档缺失：' + doc);
     }
@@ -529,7 +530,7 @@ test('旧 2.0.3 项目升级 sync 自动迁移到 team-spec-driven 并补齐定�
 
     const after = JSON.parse(fs.readFileSync(cfgFile, 'utf8'));
     assert.equal(after.openspec.schema, 'team-spec-driven');
-    assert.deepEqual(after.opencode.agents, ['main', 'coder', 'review']);
+    assert.deepEqual(after.opencode.agents, ['main', 'coder', 'requirement', 'review', 'spec']);
     const osText = fs.readFileSync(osCfg, 'utf8');
     assert.match(osText, /^schema:\s*team-spec-driven\s*$/m);
     assert.match(osText, /项目自定义内容/);
@@ -708,7 +709,7 @@ test('§7 工具结果纪律扩面与 §8.2 会话收口触发随基线生效且
       cwd: ROOT, encoding: 'utf8', maxBuffer: 10 * 1024 * 1024
     });
     assert.equal(packed.status, 0, packed.stderr);
-    assert.equal(JSON.parse(packed.stdout)[0].files.length, 77);
+    assert.equal(JSON.parse(packed.stdout)[0].files.length, 79);
 
     // 仍是 16 PASS / 0 FAIL，未新增 check 项
     const checked = JSON.parse(cli(['check', '--project', dir, '--json']).stdout);
@@ -780,13 +781,13 @@ test('Optimization 独立分发：随包但不进公共基线、不注册团队 
     assert.ok(!fs.existsSync(path.join(ROOT, 'standard', 'optimization')));
     assert.ok(!fs.existsSync(path.join(ROOT, 'standard', 'skills', 'team-optimization')));
 
-    // 随包分发：npm 包 58 → 63 文件（2.9.0），2.10.0 为 76 文件（2.10.1 为 77 文件，6 个新文件齐全）
+    // 随包分发：npm 包 58 → 63 文件（2.9.0），2.10.0 为 76 文件、2.10.1 为 77 文件（2.11.0 为 79 文件，新增 2 个 Agent 定义）
     const packed = spawnSync('npm', ['pack', '--dry-run', '--json'], {
       cwd: ROOT, encoding: 'utf8', maxBuffer: 10 * 1024 * 1024
     });
     assert.equal(packed.status, 0, packed.stderr);
     const entries = JSON.parse(packed.stdout)[0].files.map((f) => f.path);
-    assert.equal(entries.length, 77);
+    assert.equal(entries.length, 79);
     for (const rel of files) assert.ok(entries.includes(rel), '发布包缺少：' + rel);
 
     // 方法 / 模板 / Skill 的关键口径
@@ -869,7 +870,7 @@ test('Context Management V1.0 独立分发、opt-in 插件与阶段交接口径'
     });
     assert.equal(packed.status, 0, packed.stderr);
     const entries = JSON.parse(packed.stdout)[0].files.map((f) => f.path);
-    assert.equal(entries.length, 77);
+    assert.equal(entries.length, 79);
     for (const rel of files) assert.ok(entries.includes(rel), '发布包缺少：' + rel);
 
     // 插件是 OpenCode V2 opt-in 形态，不改 opencode.jsonc 团队项、不新增 check 项
@@ -897,7 +898,7 @@ test('Context Management V1.0 独立分发、opt-in 插件与阶段交接口径'
     assert.doesNotMatch(fs.readFileSync(path.join(dir, 'opencode.jsonc'), 'utf8'), /context-management/);
     const state = JSON.parse(fs.readFileSync(path.join(dir, '.ai-standard', 'INSTALLED.json'), 'utf8'));
     assert.equal(Object.keys(state.files).length, 29);
-    assert.equal(Object.keys(state.externalFiles).length, 8);
+    assert.equal(Object.keys(state.externalFiles).length, 10);
     const checked = JSON.parse(cli(['check', '--project', dir, '--json']).stdout);
     assert.equal(checked.summary.pass, 16);
     assert.equal(checked.summary.fail, 0);
@@ -1034,5 +1035,75 @@ test('Context Management 零配置追溯锚现场解析（2.10.1）', () => {
     assert.equal(cm.trace.resolveTrace({ projectRoot: dir, options: { reqId: 'REQ-20261227-003' } }).changeId,
       '2026-12-27-req-20261227-003-be');
     assert.equal(cm.trace.resolveTrace({ projectRoot: dir, options: { changeId } }).changeId, changeId);
+  } finally { rmrf(dir); }
+});
+
+test('Main 编排化与 requirement / spec 两个内容型子 Agent 随基线生效（2.11.0）', () => {
+  const dir = project();
+  try {
+    assert.equal(cli(['init', '--project', dir]).status, 0);
+    const read = (p) => fs.readFileSync(path.join(dir, p), 'utf8');
+    const agentDir = path.join(dir, '.opencode', 'agents');
+
+    // 5 个基线 Agent 定义落盘且纳入外部基线哈希；.ai-standard/ 内基线文件数不变
+    assert.deepEqual(fs.readdirSync(agentDir).sort(),
+      ['coder.md', 'main.md', 'requirement.md', 'review.md', 'spec.md']);
+    const state = JSON.parse(read('.ai-standard/INSTALLED.json'));
+    assert.equal(Object.keys(state.externalFiles).length, 10);
+    assert.equal(Object.keys(state.files).length, 29);
+    assert.equal(state.version, '2.11.0');
+
+    // Main 只保留流程运转：白名单放行 4 个子 Agent，自身不写实现与工件
+    const main = read('.opencode/agents/main.md');
+    assert.match(main, /mode: primary/);
+    assert.match(main, /只保留流程运转/);
+    assert.match(main, /不整理文档差异/);
+    for (const n of ['requirement', 'spec', 'coder', 'review']) {
+      assert.ok(new RegExp('resource: "' + n + '"[\\s\\S]*?effect: allow').test(main), '白名单缺少 ' + n);
+    }
+    assert.match(main, /派单与收口纪律/);
+    assert.match(main, /交接产物/);
+
+    // 两个新 Agent：subagent + 禁止递归派单 + 输入白名单 + 回传契约 + 人工确认归 Main
+    for (const [name, skill] of [
+      ['requirement', /requirement-fetch[\s\S]*grill-me/],
+      ['spec', /team-change-classify[\s\S]*team-spec-driven/]
+    ]) {
+      const text = read('.opencode/agents/' + name + '.md');
+      assert.match(text, /mode: subagent/);
+      assert.match(text, /action: subagent[\s\S]*effect: deny/);
+      assert.match(text, /派单输入白名单/);
+      assert.match(text, /单次完整文本/);
+      assert.match(text, /结论最小集/);
+      assert.match(text, /人工确认/);
+      assert.match(text, /不回传/);
+      assert.match(text, skill);
+    }
+
+    // 规范正文与摘要同步为 5 Agent，check 仍 16 PASS 且名单由 agentNames() 动态给出
+    const rules = read('.ai-standard/agents-rules.md');
+    assert.match(rules, /5 个 Agent 的\*\*可执行定义\*\*/);
+    assert.match(rules, /只放行 `requirement` \/ `spec` \/ `coder` \/ `review`/);
+    assert.match(rules, /\*\*8\.4 Agent 派单与子会话\*\*/);
+    assert.match(read('AGENTS.md'), /5 个定义位于/);
+    const checked = JSON.parse(cli(['check', '--project', dir, '--json']).stdout);
+    assert.equal(checked.summary.pass, 16);
+    assert.equal(checked.summary.fail, 0);
+    assert.match(checked.items.find((i) => i.name === 'OpenCode Agents').detail,
+      /5 个定义就绪（main \/ coder \/ requirement \/ review \/ spec）/);
+
+    // 团队 Skill 仍 5 个、opencode.jsonc 团队项不变、包 79 文件
+    const cfg = JSON.parse(read('ai-standard.config.json'));
+    assert.equal(cfg.version, '2.11.0');
+    assert.deepEqual(cfg.opencode.agents, ['main', 'coder', 'requirement', 'review', 'spec']);
+    assert.equal(require('../package.json').aiDevStandard.skills.length, 5);
+    const oc = read('opencode.jsonc');
+    assert.match(oc, /"default_agent": "main"/);
+    assert.doesNotMatch(oc, /context-management/);
+    const packed = spawnSync('npm', ['pack', '--dry-run', '--json'], {
+      cwd: ROOT, encoding: 'utf8', maxBuffer: 10 * 1024 * 1024
+    });
+    assert.equal(packed.status, 0, packed.stderr);
+    assert.equal(JSON.parse(packed.stdout)[0].files.length, 79);
   } finally { rmrf(dir); }
 });
