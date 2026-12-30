@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.13.0
+
+补齐**分支创建、审批、文档同步、MR 合并与归档**的流程节点，不新增研发阶段、OpenSpec 工件或 `check` 项。
+
+- **分支**：明确「一个需求一个分支」；需求经人工确认与变更分级后，基于**当前分支**创建独立需求分支，再准备 L2 工件与实施，不要求从 `main` 创建；工作区存在未提交变更时暂停，不得擅自切换、暂存或清理。MR 合入创建时的目标分支，AI 不得绕过 MR 直接执行 `git merge`。
+- **审批与文档同步**：统一顺序为「开发前 `doc-sync`（L2）→ 实施 → 开发中 `doc-sync`（L2）→ 验证 → 独立 Review → 交付前 `doc-sync` → Git 门禁」；Review 或 CI 要求修改代码后，重跑受影响的验证、Review 与交付前检查，不沿用旧结论。必要的 Confluence 同步在合并审批前完成人工审核与正式合并（L1 按需）。
+- **合并与归档**：Commit/Push/MR → CI → 合并审批 → MR 合并 → 交付归档；L2 的 OpenSpec Archive 移到 MR 合并后执行，Archive 不代替 MR 合并或 Confluence 人工合并。
+- **同步范围**：完整正文、`AGENTS.md` 摘要、Main/Spec Agent 定义、Git 与质量规则、`doc-sync` 标准与 Skill、`git-workflow-guard` Skill、标准总览与培训说明；追溯链补「MR 合并」。
+- **版本同步与测试**：`package.json`、`standard/openspec/openspec-version`、示例配置、README/示例 README 安装命令、Context Management 说明与三篇 `docs/` 配套版本统一升到 2.13.0；既有 2.11.0 编排化用例新增分支/审批/合并节点断言；`npm test` 26/26 通过、`npm run pack:check` 仍 79 文件、新装项目仍 16 PASS。
+
 ## 2.12.0
 
 补齐 **Context Management 对 `requirement`（需求与评审）阶段的判定表覆盖**，让 2.11.0 拆出的内容型子 Agent 在阶段收口时同样有确定性交接与会话管理；不新增 SDD 阶段 / 工件 / 门禁 / `check` 项。

@@ -3,7 +3,7 @@
 把《团队 AI 研发规范 V1.2》落地为**可通过 npm 包分发和安装的公共团队规范**。业务项目 `npm install` 后执行一条命令，即可获得 `AGENTS.md` 红线摘要（区块外可放项目自有内容）、由 OpenCode `instructions` 自动加载的完整规范正文、5 个团队 Skill、通用规则/技术标准、基于 OpenSpec 官方 fork 的 `team-spec-driven` 定制 Schema（4 份团队扩展工件模板）与校验脚本，以及接入完整性校验与 Git 门禁。
 
 ```text
-规范文档 V1.2  ──实现──▶  @team/ai-dev-standard@2.12.0  ──安装──▶  业务项目
+规范文档 V1.2  ──实现──▶  @team/ai-dev-standard@2.13.0  ──安装──▶  业务项目
                             (公共基线 + CLI)                    (.ai-standard/ + AGENTS.md)
 ```
 
@@ -71,7 +71,7 @@ ai-dev-standard/
 
 ```bash
 # 1. 安装（建议锁定版本，或在内部 registry 发布）
-npm install -D @team/ai-dev-standard@2.12.0
+npm install -D @team/ai-dev-standard@2.13.0
 
 # 2. 首次接入：把规范装进项目
 npx ai-dev-standard init

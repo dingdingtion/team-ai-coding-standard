@@ -1,6 +1,6 @@
 # V1.2 §6.1 修订 · 团队培训口径说明
 
-> **配套版本**：`@team/ai-dev-standard@2.12.0`（本说明随包分发于 `docs/`）
+> **配套版本**：`@team/ai-dev-standard@2.13.0`（本说明随包分发于 `docs/`）
 > **适用范围**：团队 AI 研发规范 V1.2 §6.1「Agent 职责」的修订宣贯，覆盖业务项目从 2.0.4 升级到 2.1.0（4→3 角色）及 2.11.0（3→5 角色、Main 编排化）后的行为对齐
 > **文档性质**：宣讲与答疑的统一口径，不是规范条文本身。**V1.2 §6.1 正式条文修订仍为待办**，本说明用于在新条文定稿前统一团队说法与执行方式。
 
@@ -123,7 +123,8 @@ coder 侧两条纪律不变：**不超出 Main 指定的实现范围**（范围�
 - 交付门禁 8 条、REQ ID 关联、Confluence 作为正式需求唯一权威来源；
 - 统一结论口径 `PASS` / `FAIL` / `NEEDS_HUMAN_REVIEW`，前置缺失 `BLOCKED`；
 - 分级仍在评审与人工确认之后；独立 Review 与 CI 对 L1 照常执行（CI 与 Review 职责独立、可并行）；
-- `doc-sync` 按级别：L2 三个检查点、L1 仅交付前一次轻量检查；`git-workflow-guard` 提交门禁按 `level` 判定追溯链；L1 快速通道完整口径见 `common/rules/03-change-classification.md` §6；
+- `doc-sync` 按级别：L2 三个检查点、L1 仅交付前一次轻量检查；Review/CI 触发代码修改后重跑受影响验证、Review 与交付前检查；`git-workflow-guard` 提交门禁按 `level` 判定追溯链；L1 快速通道完整口径见 `common/rules/03-change-classification.md` §6；
+- 需求经人工确认与分级后，**基于当前分支创建需求分支**，再准备 L2 工件与实施；通过 MR 合入创建时的目标分支，L2 在 MR 合并后执行 Archive；
 - **人工确认关口、Confluence「新增章节、人工审核、人工合并」、交付门禁判定与会话收口仍归 Main**；
 - 项目级适配只改 `ai-standard.config.json` 与 `.ai-standard/local/`，不得削弱团队强制规则；
 - 2.11.0 **不新增** SDD 阶段、工件、门禁或 `check` 项，新装项目仍 16 PASS / 0 FAIL。
@@ -149,8 +150,8 @@ coder 侧两条纪律不变：**不超出 Main 指定的实现范围**（范围�
 
 ## 8. 落地与升级状态
 
-- **配套版本**：`@team/ai-dev-standard@2.12.0`（79 文件；含本说明、工具结果纪律与会话交接纪律宣贯文档，以及独立分发的 Optimization 诊断能力与 Context Management V1.0）；基线 29 文件 + 10 个外部文件；`npm test` 26/26 通过。
-- **升级命令**：`npm install -D @team/ai-dev-standard@2.12.0 && npx ai-dev-standard sync && npx ai-dev-standard check`。
+- **配套版本**：`@team/ai-dev-standard@2.13.0`（79 文件；含本说明、工具结果纪律与会话交接纪律宣贯文档，以及独立分发的 Optimization 诊断能力与 Context Management V1.0）；基线 29 文件 + 10 个外部文件；`npm test` 26/26 通过。
+- **升级命令**：`npm install -D @team/ai-dev-standard@2.13.0 && npx ai-dev-standard sync && npx ai-dev-standard check`。
 - **规范加载方式**：项目根 `AGENTS.md` 的托管区块只保留红线摘要，业务内容写在区块外；完整正文在 `.ai-standard/agents-rules.md`，由 `opencode.jsonc` 的 `instructions` 自动加载（OpenCode 不解析 AGENTS.md 内的文件引用），`check` 校验注册，缺失判 FAIL。
 - **自动迁移**：`sync` 会自动删除哈希未变的旧基线文件、补装 `requirement.md` / `spec.md`，同步 `ai-standard.config.json` 的 `version` 与 `opencode.agents`，更新 `AGENTS.md` 托管区块；2.1.0 时实测 2.0.4 → 2.1.0 全流程通过，2.11.0 与 2.12.0 沿用同一 `externalAdded` 机制，均不新增基线落盘文件（`.ai-standard/` 内）。
 - **人工介入场景**：项目若私自改过基线 Agent 定义，`sync` 会按既有逻辑拒绝执行，需人工 `git checkout` 还原或加 `--force` 用包内基线覆盖。
@@ -180,7 +181,7 @@ coder 侧两条纪律不变：**不超出 Main 指定的实现范围**（范围�
 - [ ] **V1.2 §6.1 正式条文修订**：采用第 2.1 节建议稿，把「按技术栈分工」改为「按变更范围派单」，四角色改为五角色并写明 Main 只保留流程运转。
 - [ ] 同步《团队 AI 研发规范 V1.2》中其它涉及四角色、前后端分工的章节与图示。
 - [ ] 团队培训材料、入职文档、宣讲 PPT 中的旧角色名与四轨 tasks 表述替换。
-- [ ] 各业务项目完成 2.12.0 升级并确认 `check` 为 16 PASS / 0 FAIL、`externalFiles` 为 10 项。
+- [ ] 各业务项目完成 2.13.0 升级并确认 `check` 为 16 PASS / 0 FAIL、`externalFiles` 为 10 项。
 - [ ] 收集并行派单的实际反馈，复核「建议并发 ≤ 3」是否需要调整。
 - [ ] 下一轮 REQ 完成后按同口径用量数据复核拆分收益（不承诺幅度）。
 

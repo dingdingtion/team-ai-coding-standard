@@ -21,13 +21,13 @@
 
 ## 流程摘要
 
-需求获取 → 需求评审 → 决策确认 → 变更分级 → 研发实施 → 验证 → 独立 Review → Git 提交/MR → CI → 交付归档。
-L2 变更走 OpenSpec `Proposal → Specs → Design（按需）→ Tasks → Apply → Verification → Archive`。
+需求获取 → 需求评审 → 决策人工确认 → 变更分级 → 基于当前分支创建需求分支 → L2 工件准备（L1 跳过）→ 开发前 doc-sync（L2）→ 研发实施 → 开发中 doc-sync（L2）→ 验证 → 独立 Review → 交付前 doc-sync → Git 门禁 → Commit/Push/MR → CI → 合并审批 → MR 合并 → 交付归档。
+L2 变更走 OpenSpec `Proposal → Specs → Design（按需）→ Tasks → Apply → Verification → Archive`，Archive 在 MR 合并后执行。
 分级必须在评审与人工确认之后；L1 不减流程顺序与红线，只减免完整 OpenSpec 工件、完整验证、评审/文档交付物深度与不必要的人工文档动作（详见 `.ai-standard/common/rules/03-change-classification.md` §6）。
 
 ## 交付门禁（缺一不可）
 
-可追溯 Git 提交、必要测试通过、Review Agent PASS、CI 通过、doc-sync 完成、必要的 Confluence 同步提交人工审核（L1 按需，无差异标「无需同步」）、MR 与 REQ ID 关联完整；L2 满足后执行 Archive。L1 的独立 Review 不得改为自审或抽样跳过，doc-sync 仅交付前一次轻量检查。
+可追溯 Git 提交、必要测试通过、Review Agent PASS、CI 通过、doc-sync 完成、必要的 Confluence 同步经人工审核并在合并审批前完成人工合并（L1 按需，无差异标「无需同步」）、MR 与 REQ ID 关联完整；L2 在 MR 合并后执行 Archive。L1 的独立 Review 不得改为自审或抽样跳过，doc-sync 仅交付前一次轻量检查。
 检查结论统一使用 PASS / FAIL / NEEDS_HUMAN_REVIEW，前置缺失用 BLOCKED。
 
 ## Agent 分工

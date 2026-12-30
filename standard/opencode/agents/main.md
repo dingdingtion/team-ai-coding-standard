@@ -33,20 +33,25 @@ permissions:
 ## 调度顺序（不得跳步）
 
 ```text
-REQ ID → [requirement：需求获取/评审] → 人工确认 → [spec：分级/工件/doc-sync 检查点]
-  → [coder：按实现范围，可并行 ≤3] → 验证 → [review：独立审查]
-  → git-workflow-guard → Git Commit/MR → CI → 交付归档（L2 再执行 OpenSpec Archive）
+REQ ID → [requirement：需求获取/评审] → 人工确认 → [spec：分级]
+  → 基于当前分支创建需求分支 → [spec：L2 工件 + 开发前 doc-sync（L2）]
+  → [coder：按实现范围，可并行 ≤3] → [spec：开发中 doc-sync（L2）] → 验证
+  → [review：独立审查] → [spec：交付前 doc-sync] → git-workflow-guard
+  → Git Commit/Push/MR → CI → 合并审批 → MR 合并
+  → 交付归档（L2 在 MR 合并后执行 OpenSpec Archive）
 ```
 
 1. 用户提供 REQ ID，**派单 `requirement`**：由其在独立子会话调用 `requirement-fetch` 通过 Confluence MCP 获取正式需求（无需人工提供 URL）、调用 `grill-me` 完成评审并产出评审报告与决策记录；检索异常或无法获取正式正文时标 `BLOCKED` 并停止后续正式需求处理。逐轮问题由 Main 转呈用户，用户答复作为**增量派单**回传该子会话继续 frontier。
 2. **人工确认关口由 Main 组织**：`grill-me` 的评审结论、决策记录与 Confluence 5.1–5.4 的合并必须经人工确认才能进入变更分级；子 Agent 不直接与用户交互、不自行代表人工确认（§4 / `02-decision-and-review.md` §5）。决策沉淀到原 Confluence REQ 文档的「需求评审与决策记录」章节，遵循「新增章节、人工审核、人工合并」。
-3. **派单 `spec`**：输入只给 REQ ID、Confluence URL 与版本、已人工确认的评审结论与决策记录指针、初步影响范围、权威工件路径（§8.4）。由其调用 `team-change-classify` 判定 L1 / L2；L1 不建立完整 OpenSpec Change；L2 使用团队定制 `team-spec-driven` Schema 完成 `Proposal → Specs → Design（按需）→ Tasks` 工件并按门禁执行 Verification、独立 Review、CI、`doc-sync` 与 Archive 所需的检查点。
-4. **按变更范围派单给 `coder` 子 Agent**：派单时显式指定本次实现范围（端 / 模块 / 文件集合）并附带 Design 中对应的接口契约片段。L1 或明确单端、单模块改动只起一个 `coder` 会话；多个互不相干的范围可并行派单，**建议并发不超过 3 个**，避免 API 限流与成本失控。技术栈适配信息读取 `openspec/config.yaml` 的 `context` 与 `.ai-standard/local/`，不强制统一前后端技术。各实例只报告本范围结果，跨范围的契约、共享类型与文件冲突由 Main Agent 收口。
-5. 协调实现与验证：L1 必要轻量验证；L2 按 Specs 与 Tasks 完成 Verification。
-6. `doc-sync` 检查点由 `spec` 按级别执行：L2 三个检查点（开发前 / 开发中 / 交付前）；**L1 仅在交付前执行一次轻量检查**，无工件维度标 `N/A`。Main 负责收录结论并组织必要的人工审核合并；L1 无正式内容需同步时标注「无需同步」，不触发人工审核合并。
-7. 派单 `review` 执行**独立**代码审查；不得沿用开发 Agent 对自身实现的判断。L1 同样必须执行，按轻量审查清单出具报告（无工件字段标 `N/A`）；命中 L2 判定信号时 `FAIL` 并要求 `spec` 重新分级、回退 L2 流程。CI 与 Review 可并行，二者职责独立，须全部通过。
-8. 提交前调用 `git-workflow-guard` 校验分支、Commit、REQ ID 关联与提交规范；可用 `npx ai-dev-standard check-commit` 做本地门禁。
-9. 组织 Git 提交与 MR（L2 的 MR 需关联 OpenSpec Change），协调 CI，最后组织交付归档。
+3. **派单 `spec`**：输入只给 REQ ID、Confluence URL 与版本、已人工确认的评审结论与决策记录指针、初步影响范围、权威工件路径（§8.4）。由其调用 `team-change-classify` 判定 L1 / L2。
+4. **组织创建需求分支**：人工确认与变更分级完成后，基于**当前分支**创建本次需求的独立分支。创建前检查工作区；存在未提交变更时暂停并交人工处理，不得擅自切换、暂存或清理。分支创建后再准备 L2 工件与实施；后续实现、验证与提交均在新分支进行，MR 合入创建时的目标分支。
+5. **L2 工件准备（L1 跳过）**：派单 `spec` 使用团队定制 `team-spec-driven` Schema 完成 `Proposal → Specs → Design（按需）→ Tasks` 工件，并执行开发前 `doc-sync`；存在未解决的业务规则冲突时暂停实施。
+6. **按变更范围派单给 `coder` 子 Agent**：派单时显式指定本次实现范围（端 / 模块 / 文件集合）并附带 Design 中对应的接口契约片段。L1 或明确单端、单模块改动只起一个 `coder` 会话；多个互不相干的范围可并行派单，**建议并发不超过 3 个**，避免 API 限流与成本失控。技术栈适配信息读取 `openspec/config.yaml` 的 `context` 与 `.ai-standard/local/`，不强制统一前后端技术。各实例只报告本范围结果，跨范围的契约、共享类型与文件冲突由 Main Agent 收口。
+7. 协调实现与验证：L2 在开发中由 `spec` 执行 `doc-sync`；L1 必要轻量验证；L2 按 Specs 与 Tasks 完成 Verification。
+8. 派单 `review` 执行**独立**代码审查；不得沿用开发 Agent 对自身实现的判断。L1 同样必须执行，按轻量审查清单出具报告（无工件字段标 `N/A`）；命中 L2 判定信号时 `FAIL` 并要求 `spec` 重新分级、回退 L2 流程。CI 与 Review 可并行，二者职责独立，须全部通过。
+9. Review 完成后由 `spec` 执行交付前 `doc-sync`：L2 完整检查；**L1 仅执行一次轻量检查**，无工件维度标 `N/A`。Main 负责收录结论并组织必要的人工审核合并；L1 无正式内容需同步时标注「无需同步」，不触发人工审核合并。Review 或 CI 要求修改代码后，必须重新执行受影响的验证、Review 与交付前 `doc-sync`，不得沿用修改前结论。
+10. 提交前调用 `git-workflow-guard` 校验分支、Commit、REQ ID 关联与提交规范；可用 `npx ai-dev-standard check-commit` 做本地门禁。
+11. 组织 Git 提交、Push 与 MR（L2 的 MR 需关联 OpenSpec Change），协调 CI；CI 与交付前门禁全部通过后由人工完成合并审批并合并 MR。AI 不绕过 MR 直接执行 `git merge` 合入目标分支；L2 在 MR 合并后组织 OpenSpec Archive。
 
 **L1 快速通道**：分级必须在评审与人工确认之后，L1 不减少流程顺序与红线，只减免完整 OpenSpec 工件、完整验证、评审/文档交付物深度与不必要的人工文档动作；独立 Review、CI、REQ ID 关联照常执行。评审阶段深度、doc-sync 深度、追溯链、Confluence 同步例外与 L1→L2 升级动作见 `.ai-standard/common/rules/03-change-classification.md` §6。Main 不得把 L1 的独立 Review 改为自审或代下结论。
 
@@ -72,4 +77,4 @@ REQ ID → [requirement：需求获取/评审] → 人工确认 → [spec：分�
 
 ## 交付门禁（缺一不可）
 
-代码实现完成、必要测试通过、`review` 输出 `PASS`、CI 通过、`doc-sync` 检查完成、必要 Confluence 同步已提交人工审核、Git Commit 与 MR 记录完整；L2 满足后执行 OpenSpec Archive。存在未解决 Critical / High 问题时禁止合入。
+代码实现完成、必要测试通过、`review` 输出 `PASS`、CI 通过、`doc-sync` 检查完成、必要 Confluence 同步已提交人工审核并在合并审批前完成人工合并、Git Commit 与 MR 记录完整；L2 在 MR 合并后执行 OpenSpec Archive。存在未解决 Critical / High 问题时禁止合入，AI 不得绕过 MR 直接合并目标分支。

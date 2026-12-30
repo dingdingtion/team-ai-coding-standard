@@ -18,6 +18,7 @@ description: 检查 Git 分支、Commit、REQ ID（或项目既有 User Story ID
 
 所有代码变更必须关联 REQ ID。**如果项目现有 Git Hook 要求 User Story ID，则沿用现有 User Story ID，不额外创建重复标识。**
 
+- 需求经人工确认与变更分级后，基于当前分支创建独立需求分支，再准备 L2 工件与实施；不要求从 `main` 创建。存在未提交变更时暂停，不得擅自切换或清理。
 - 分支命名遵循项目 Git 规范。
 - Commit 信息符合项目提交规范。
 - Commit 保留 REQ ID 或对应 User Story ID。
@@ -30,11 +31,13 @@ description: 检查 Git 分支、Commit、REQ ID（或项目既有 User Story ID
 
 | 检查 | 通过条件 |
 |---|---|
+| 分支创建 | 已确认并分级，基于当前分支创建；工作区干净，未擅自处理未提交变更 |
 | 分支命名 | 符合 `openspec/config.yaml` 或项目 Git 规范中的分支约定 |
+| MR 合并边界 | 通过 MR 合入创建时的目标分支，AI 未绕过 MR 直接合并；L2 Archive 在 MR 合并后执行 |
 | Commit 信息格式 | 符合项目 `commitPattern`（在 `ai-standard.config.json` 配置） |
 | REQ ID 关联 | 提交信息中出现 `REQ-[0-9]{8}-[0-9]{3}` 或项目 `userStoryIdPattern` |
 | 变更关联 | 本次 diff 中的每处有交付意义的变更都能归属到同一 REQ ID |
-| 追溯链 | 按 `level` 分支：L2 检查 `REQ ID → Confluence → 决策 → OpenSpec Change → Commit → MR → CI → Archive`；L1 检查 `REQ ID → Confluence → Commit → MR → CI`，不校验 OpenSpec Change 与 Archive |
+| 追溯链 | 按 `level` 分支：L2 检查 `REQ ID → Confluence → 决策 → OpenSpec Change → Commit → MR → CI → MR 合并 → Archive`；L1 检查 `REQ ID → Confluence → Commit → MR → CI → MR 合并`，不校验 OpenSpec Change 与 Archive |
 | MR 描述 | L2 关联 OpenSpec Change，包含主要修改、验证结果、风险说明 |
 | 跨仓提交边界 | 各仓库根目录分别执行 Commit / MR，父目录不作为提交边界；单仓库项目跳过该项 |
 | 跨仓 MR 信息 | 对端仓库与 MR 链接、契约版本、发布顺序与回滚说明齐全 |
@@ -85,4 +88,4 @@ L1 与 L2 在本 Skill 的检查项相同（分支、提交规范、REQ ID 关�
 
 ## 协作
 
-开发完成 → 验证 → `doc-sync` → Review Agent → **git-workflow-guard** → Git Commit / MR → CI → 交付归档（L2 再执行 OpenSpec Archive）。
+开发完成 → 验证 → Review Agent → 交付前 `doc-sync` → **git-workflow-guard** → Git Commit/Push/MR → CI → 合并审批 → MR 合并 → 交付归档（L2 在 MR 合并后执行 OpenSpec Archive）。

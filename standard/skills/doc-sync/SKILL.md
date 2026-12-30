@@ -30,7 +30,7 @@ description: 检查 Confluence 正式需求、已确认决策、OpenSpec 工件�
 3. **OpenSpec 工件一致性**：Proposal 是否准确描述需求来源和变更范围；Specs 是否覆盖 Proposal 中的业务行为；Design 是否满足 Specs；Tasks 是否覆盖 Specs 和 Design；是否存在已废弃规则仍保留；设计与任务是否不一致。
 4. **接口与数据结构一致性**：接口路径、请求方法、参数；请求/响应结构；字段名称、类型、必填、默认值；枚举值和错误码；前后端调用关系；数据库表结构、字段及约束；接口变更对上下游的影响。
 5. **代码与技术文档一致性**：实现是否符合 Design；模块职责变化；类/方法/配置说明；依赖、框架、组件；环境变量与部署方式；代码已改但文档未更；文档称已实现但代码未实现。
-6. **需求追溯一致性**：按级别检查链路——L2 为 `REQ ID → Confluence → Grill-me 决策 → OpenSpec Change → Commit → MR → CI → Archive`，L1 为 `REQ ID → Confluence → Commit → MR → CI`；检查需求关联、文档版本、决策依据、代码变更和归档记录是否完整，L1 不校验 OpenSpec Change 与 Archive。
+6. **需求追溯一致性**：按级别检查链路——L2 为 `REQ ID → Confluence → Grill-me 决策 → OpenSpec Change → Commit → MR → CI → MR 合并 → Archive`，L1 为 `REQ ID → Confluence → Commit → MR → CI → MR 合并`；检查需求关联、文档版本、决策依据、代码变更和归档记录是否完整，L1 不校验 OpenSpec Change 与 Archive。
 
 ## 三个检查点
 
@@ -38,9 +38,9 @@ description: 检查 Confluence 正式需求、已确认决策、OpenSpec 工件�
 |---|---|
 | `pre-dev` 需求与工件检查 | Confluence 最新版本、已确认决策、Proposal 和 Specs；识别需求冲突和遗漏；**存在未解决的业务规则冲突时暂停实施** |
 | `in-dev` 实现与契约检查 | 代码是否符合 Specs；接口、数据结构、Design；识别实现偏差；技术方案变化时判断是否需要更新 Design/Specs/Tasks；需求变化时重新评估影响 |
-| `pre-delivery` 最终一致性检查 | 最终代码与 OpenSpec、接口契约、技术文档；检查 Confluence 是否需要同步；生成最终一致性报告；完成必要的人工文档合并后再归档 |
+| `pre-delivery` 最终一致性检查 | 最终代码与 OpenSpec、接口契约、技术文档；检查 Confluence 是否需要同步；生成最终一致性报告；必要的 Confluence 同步在合并审批前完成人工审核与正式合并，MR 合并后再归档 |
 
-**L1 只在 `pre-delivery` 执行一次轻量检查**，不执行 `pre-dev` / `in-dev` 两个检查点；L2 按上表执行三个检查点。Confluence 正式需求在开发过程中发生版本变化时，仍须触发重新检查。
+**L1 只在 `pre-delivery` 执行一次轻量检查**，不执行 `pre-dev` / `in-dev` 两个检查点；L2 按上表执行三个检查点。Confluence 正式需求在开发过程中发生版本变化时，仍须触发重新检查。Review 或 CI 要求修改代码后，必须重新执行受影响的验证、Review 与交付前 `doc-sync`，不得沿用修改前结论。
 
 L1 轻量检查范围：REQ 关联、Confluence 版本、修改范围内的代码与需求一致性、交付前检查，涉及时检查接口与数据契约。六大维度中依赖 Specs / Design / Tasks 的部分在无工件时标记 `N/A`，不得判 `FAIL` 或要求补建工件；追溯一致性按 L2 / L1 两条链路分支判定（见 `common/rules/03-change-classification.md` §6.3）。
 

@@ -5,8 +5,12 @@
 统一研发流程：
 
 ```text
-需求获取 → 需求评审 → 决策确认 → 变更分级 → 研发实施 → 验证
-        → 独立 Review → Git 提交/MR → CI → 交付归档
+需求获取 → 需求评审 → 决策人工确认 → 变更分级
+→ 基于当前分支创建需求分支 → L2 工件准备（L1 跳过）
+→ 开发前 doc-sync（L2）→ 研发实施 → 开发中 doc-sync（L2）→ 验证
+→ 独立 Review → 交付前 doc-sync → git-workflow-guard
+→ Commit/Push/MR → CI → 合并审批 → MR 合并
+→ 交付归档（L2 在 MR 合并后执行 OpenSpec Archive）
 ```
 
 | 标准 | 覆盖阶段 | 关键要求 |

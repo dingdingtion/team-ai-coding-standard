@@ -1,7 +1,7 @@
 # Context Management V1.0
 
 > 随 `@team/ai-dev-standard` 分发于 `context-management/`；**独立模块，不是新的 SDD 阶段**。
-> 配套版本 `@team/ai-dev-standard@2.12.0`。OpenCode 运行时侧按 **V2 插件 API（本机 2.6.7）** 实现，仅 **opt-in** 启用；**REQ ID / Confluence URL 与版本 / Change ID 均为流程产物，运行时从权威工件自动解析，无需在 `opencode.jsonc` 手配**。
+> 配套版本 `@team/ai-dev-standard@2.13.0`。OpenCode 运行时侧按 **V2 插件 API（本机 2.6.7）** 实现，仅 **opt-in** 启用；**REQ ID / Confluence URL 与版本 / Change ID 均为流程产物，运行时从权威工件自动解析，无需在 `opencode.jsonc` 手配**。
 
 ## 1. 解决什么问题
 

@@ -26,8 +26,8 @@ Proposal 是否准确描述需求来源和变更范围；Specs 是否覆盖 Prop
 ### 2.6 需求追溯一致性
 按变更级别检查链路，主要检查需求关联、文档版本、决策依据、代码变更和归档记录是否完整：
 
-- L2：`REQ ID → Confluence → Grill-me 决策 → OpenSpec Change → Commit → MR → CI → Archive`
-- L1：`REQ ID → Confluence → Commit → MR → CI`（不校验 OpenSpec Change 与 Archive 环节）
+- L2：`REQ ID → Confluence → Grill-me 决策 → OpenSpec Change → Commit → MR → CI → MR 合并 → Archive`
+- L1：`REQ ID → Confluence → Commit → MR → CI → MR 合并`（不校验 OpenSpec Change 与 Archive 环节）
 
 ## 3. 三个关键检查点
 
@@ -35,7 +35,7 @@ Proposal 是否准确描述需求来源和变更范围；Specs 是否覆盖 Prop
 |---|---|
 | 开发前：需求与工件检查 | Confluence 最新版本、Grill-me 已确认决策、Proposal 和 Specs；识别需求冲突和遗漏；存在未解决的业务规则冲突时暂停实施 |
 | 开发中：实现与契约检查 | 代码是否符合 Specs；接口、数据结构和 Design；识别实现偏差；技术方案变化时判断是否需要更新 Design/Specs/Tasks；需求变化时重新评估影响 |
-| 交付前：最终一致性检查 | 最终代码与 OpenSpec、接口契约和技术文档；检查 Confluence 正式需求是否需要同步；生成最终一致性报告；完成必要的人工文档合并后再归档 |
+| 交付前：最终一致性检查 | 最终代码与 OpenSpec、接口契约和技术文档；检查 Confluence 正式需求是否需要同步；生成最终一致性报告；必要的 Confluence 同步在合并审批前完成人工审核与正式合并，MR 合并后再归档 |
 
 **L1 只在 `pre-delivery` 执行一次轻量检查**，不执行开发前 / 开发中两个检查点；L2 按上表执行三个检查点。Confluence 正式需求在开发过程中发生版本变化时，也必须触发重新检查。
 

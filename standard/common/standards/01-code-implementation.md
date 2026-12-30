@@ -28,7 +28,7 @@ Coder Agent 根据项目实际技术栈执行，**不强制要求所有项目使
 
 ## 3. Main Agent 约束
 
-负责：获取并确认正式需求 → 调用 `grill-me` 完成需求评审 → 调用变更分级 Skill → 根据变更级别执行 L1 或 L2 流程 → **按变更范围给 Coder Agent 派单** → 协调实现和验证 → 调用 `doc-sync` 检查一致性 → 调用 Review Agent 执行独立审查 → 组织 Git 提交和交付归档。Main Agent 自己不写实现代码。
+负责：获取并确认正式需求 → 调用 `grill-me` 完成需求评审与人工确认 → 调用变更分级 Skill → 基于当前分支创建需求分支 → L2 准备工件 → 按级别执行 `doc-sync` 检查点 → **按变更范围给 Coder Agent 派单** → 协调实现、验证与独立 Review → 交付前 `doc-sync` → Git 门禁 → Commit/Push/MR → CI → 合并审批与 MR 合并 → 交付归档。Main Agent 自己不写实现代码。
 
 **Main Agent 不得跳过需求确认和必要的质量门禁。**
 

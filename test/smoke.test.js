@@ -1051,7 +1051,7 @@ test('Main 编排化与 requirement / spec 两个内容型子 Agent 随基线生
     const state = JSON.parse(read('.ai-standard/INSTALLED.json'));
     assert.equal(Object.keys(state.externalFiles).length, 10);
     assert.equal(Object.keys(state.files).length, 29);
-    assert.equal(state.version, '2.12.0');
+    assert.equal(state.version, '2.13.0');
 
     // Main 只保留流程运转：白名单放行 4 个子 Agent，自身不写实现与工件
     const main = read('.opencode/agents/main.md');
@@ -1063,6 +1063,14 @@ test('Main 编排化与 requirement / spec 两个内容型子 Agent 随基线生
     }
     assert.match(main, /派单与收口纪律/);
     assert.match(main, /交接产物/);
+
+    // 分支、审批、文档同步与合并归档节点贯通：基于当前分支，MR 合并后 Archive
+    assert.match(main, /基于\*\*当前分支\*\*创建本次需求的独立分支/);
+    assert.match(main, /合并审批 → MR 合并/);
+    assert.match(main, /不得沿用修改前结论/);
+    assert.match(read('.ai-standard/common/rules/04-git-and-traceability.md'), /一个需求一个分支/);
+    assert.match(read('.ai-standard/skills/git-workflow-guard/SKILL.md'), /AI 未绕过 MR 直接合并/);
+    assert.match(read('.ai-standard/agents-rules.md'), /MR 已合并.*执行 OpenSpec Archive/);
 
     // 两个新 Agent：subagent + 禁止递归派单 + 输入白名单 + 回传契约 + 人工确认归 Main
     for (const [name, skill] of [
@@ -1094,7 +1102,7 @@ test('Main 编排化与 requirement / spec 两个内容型子 Agent 随基线生
 
     // 团队 Skill 仍 5 个、opencode.jsonc 团队项不变、包 79 文件
     const cfg = JSON.parse(read('ai-standard.config.json'));
-    assert.equal(cfg.version, '2.12.0');
+    assert.equal(cfg.version, '2.13.0');
     assert.deepEqual(cfg.opencode.agents, ['main', 'coder', 'requirement', 'review', 'spec']);
     assert.equal(require('../package.json').aiDevStandard.skills.length, 5);
     const oc = read('opencode.jsonc');

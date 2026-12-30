@@ -15,11 +15,19 @@
 - MR 包含主要修改内容、验证结果和风险说明。
 - 代码提交与 OpenSpec Archive 分开管理。
 
+### 1.1 分支创建与合并
+
+- **一个需求一个分支**。需求经人工确认并完成变更分级后，基于**当前分支**创建本次需求的独立分支，再准备 L2 OpenSpec 工件与实施；不要求基于 `main`。
+- 创建前检查工作区；存在未提交变更时暂停并交人工处理，不得擅自切换、暂存或清理。
+- 建议分支命名为 `<类型>/<REQ ID>-<简短描述>`，项目 Git 规范已有命名格式时以项目格式为准。
+- 后续实现、验证与提交均在需求分支进行；开发完成并通过交付前门禁与 CI 后，通过 MR 合入**创建时的目标分支**。
+- AI 不得绕过 MR 直接执行 `git merge` 合入目标分支。L2 的 OpenSpec Archive 在 MR 合并后执行，Archive 不代替 MR 合并或 Confluence 人工合并。
+
 ## 2. 追溯链路
 
 ```text
-L2：REQ ID → Confluence → Grill-me 决策 → OpenSpec Change → Commit → MR → CI → Archive
-L1：REQ ID → Confluence → Commit → MR → CI
+L2：REQ ID → Confluence → Grill-me 决策 → OpenSpec Change → Commit → MR → CI → MR 合并 → Archive
+L1：REQ ID → Confluence → Commit → MR → CI → MR 合并
 ```
 
 `doc-sync` 的需求追溯一致性检查按 `level` 分支覆盖对应链路，主要检查需求关联、文档版本、决策依据、代码变更和归档记录是否完整。L1 不校验 OpenSpec Change 与 Archive 环节，也不得因缺少这些环节被判为追溯链不完整。完整深度口径见 `03-change-classification.md` §6.3。

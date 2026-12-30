@@ -45,4 +45,4 @@ Main 派单时只给：REQ ID、Confluence URL 与版本、**已人工确认**�
 
 ## 协作
 
-Main 组织人工确认 → Main 派单 → **spec**（`team-change-classify` + OpenSpec 工件 + `doc-sync`）→ Main 收口并按范围派单 `coder` → 独立 `review` → 交付归档（L2 由 Main 组织 Archive）。
+Main 组织人工确认 → Main 派单 → **spec**（`team-change-classify`）→ Main 基于当前分支创建需求分支 → **spec**（OpenSpec 工件 + 开发前 `doc-sync`（L2））→ Main 按范围派单 `coder` → 开发中 `doc-sync`（L2）→ 验证 → 独立 `review` → 交付前 `doc-sync` → Git 门禁 → Commit/Push/MR → CI → 合并审批与 MR 合并 → 交付归档（L2 由 Main 在 MR 合并后组织 Archive）。

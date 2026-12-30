@@ -103,8 +103,8 @@
 
 | 级别 | 追溯链 |
 |---|---|
-| L1 | `REQ ID → Confluence → Commit → MR → CI` |
-| L2 | `REQ ID → Confluence → Grill-me 决策 → OpenSpec Change → Commit → MR → CI → Archive` |
+| L1 | `REQ ID → Confluence → Commit → MR → CI → MR 合并` |
+| L2 | `REQ ID → Confluence → Grill-me 决策 → OpenSpec Change → Commit → MR → CI → MR 合并 → Archive` |
 
 `git-workflow-guard` 与 `doc-sync` 的追溯一致性检查按 `level` 分支判定，L1 不校验 OpenSpec Change 与 Archive 环节。
 
@@ -116,7 +116,7 @@ L1 的轻量审查清单：是否超出 `coder` 派单范围或存在不必要�
 
 ### 6.5 Confluence 同步与交付门禁
 
-- `05-quality-gates.md` §1 第 6 条「必要的 Confluence 文档同步已提交人工审核」对 L1 为**按需**：L1 不改变业务规则，通常无正式内容需同步；确无同步需要时在结论中标注「无需同步」即可，不触发「新增章节、人工审核、人工合并」。
+- `05-quality-gates.md` §1 第 6 条「必要的 Confluence 文档同步已提交人工审核，并在合并审批前完成人工合并」对 L1 为**按需**：L1 不改变业务规则，通常无正式内容需同步；确无同步需要时在结论中标注「无需同步」即可，不触发「新增章节、人工审核、人工合并」。
 - 其余交付门禁（必要测试、Review PASS、CI、doc-sync 结论、Git Commit/MR 记录完整）对 L1 照常适用。
 - L2 专属的 OpenSpec Archive 对 L1 不适用。
 
